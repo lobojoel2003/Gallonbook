@@ -147,7 +147,10 @@ fn main() -> Result<()> {
             println!("commit     {}", b.commit);
             println!("date       {}", b.date);
             println!("channel    {}", b.channel);
-            println!("book       {}", cli.book.clone().unwrap_or_else(default_book_path).display());
+            println!(
+                "book       {}",
+                cli.book.clone().unwrap_or_else(default_book_path).display()
+            );
         }
         Command::Init {
             name,
@@ -167,26 +170,42 @@ fn main() -> Result<()> {
                 report_frequency: frequency.into(),
                 ..Winery::default()
             })?;
-            println!("Created {}", book.path().map(|p| p.display().to_string()).unwrap_or_default());
+            println!(
+                "Created {}",
+                book.path()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_default()
+            );
         }
         Command::Demo => {
             let mut book = open(&cli.book)?;
             if book.event_count()?.0 > 0 {
-                bail!("the demo can only be loaded into an empty book; pass --book demo.gallonbook");
+                bail!(
+                    "the demo can only be loaded into an empty book; pass --book demo.gallonbook"
+                );
             }
             let year = demo::seed(&mut book)?;
             println!(
                 "Loaded the Juniper Ridge Cellars demo ({} and {} vintages) into {}",
                 year - 1,
                 year,
-                book.path().map(|p| p.display().to_string()).unwrap_or_default()
+                book.path()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_default()
             );
         }
-        Command::Report { period, pdf: pdf_path, json } => {
+        Command::Report {
+            period,
+            pdf: pdf_path,
+            json,
+        } => {
             let book = open(&cli.book)?;
             let period = match period {
                 Some(p) => Period::parse(&p)?,
-                None => Period::containing(chrono::Local::now().date_naive(), book.winery()?.report_frequency),
+                None => Period::containing(
+                    chrono::Local::now().date_naive(),
+                    book.winery()?.report_frequency,
+                ),
             };
             let report = book.report(&period)?;
             if let Some(path) = pdf_path {
@@ -205,7 +224,11 @@ fn main() -> Result<()> {
             let book = open(&cli.book)?;
             serve::run(book, &listen, token, ui)?;
         }
-        Command::Sync { url, book_id, token } => {
+        Command::Sync {
+            url,
+            book_id,
+            token,
+        } => {
             let mut book = open(&cli.book)?;
             if url.is_some() || book_id.is_some() || token.is_some() {
                 let current = sync::status(&book)?;
@@ -219,11 +242,15 @@ fn main() -> Result<()> {
                 )?;
             }
             let r = sync::run(&mut book)?;
-            println!("Pushed {} event(s), pulled {} event(s); server head {}", r.pushed, r.pulled, r.head);
+            println!(
+                "Pushed {} event(s), pulled {} event(s); server head {}",
+                r.pushed, r.pulled, r.head
+            );
         }
         Command::Call { method, params } => {
             let mut book = open(&cli.book)?;
-            let params: serde_json::Value = serde_json::from_str(&params).context("params must be JSON")?;
+            let params: serde_json::Value =
+                serde_json::from_str(&params).context("params must be JSON")?;
             match api::call(&mut book, &method, params) {
                 Ok(v) => println!("{}", serde_json::to_string_pretty(&v)?),
                 Err(e) => {
@@ -274,8 +301,14 @@ fn main() -> Result<()> {
 
 fn print_report(r: &gallonbook_core::report::Report) {
     println!("{} — {}", r.form, r.form_title);
-    println!("{} · {} · {}", r.winery.name, r.winery.registry_number, r.period.label);
-    println!("Period {} to {}, due {}", r.period.start, r.period.end, r.period.due);
+    println!(
+        "{} · {} · {}",
+        r.winery.name, r.winery.registry_number, r.period.label
+    );
+    println!(
+        "Period {} to {}, due {}",
+        r.period.start, r.period.end, r.period.due
+    );
     for s in &r.sections {
         println!();
         println!("{}", s.title);

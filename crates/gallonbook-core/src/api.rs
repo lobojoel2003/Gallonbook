@@ -80,7 +80,11 @@ struct Names {
 impl Names {
     fn load(book: &Book) -> Result<Names> {
         Ok(Names {
-            vessels: book.vessels()?.into_iter().map(|v| (v.id, v.code)).collect(),
+            vessels: book
+                .vessels()?
+                .into_iter()
+                .map(|v| (v.id, v.code))
+                .collect(),
             lots: book.lots()?.into_iter().map(|l| (l.id, l.code)).collect(),
         })
     }
@@ -144,12 +148,17 @@ struct PostingView {
 fn posting_view(names: &Names, p: Posting) -> PostingView {
     let (account_label, form_line) = match &p.account {
         Account::Bulk { vessel_id, lot_id } => (
-            format!("Bulk · {} · lot {}", names.vessel(vessel_id), names.lot(lot_id)),
+            format!(
+                "Bulk · {} · lot {}",
+                names.vessel(vessel_id),
+                names.lot(lot_id)
+            ),
             None,
         ),
         Account::Bottled { lot_id } => (format!("Bottled · {}", names.lot(lot_id)), None),
         Account::Flow { flow, label } => {
-            let line = form::line_for_flow(*flow).map(|(s, n)| format!("{}{n}", form::section_key(s)));
+            let line =
+                form::line_for_flow(*flow).map(|(s, n)| format!("{}{n}", form::section_key(s)));
             let line = line.or_else(|| match flow.section() {
                 Some(s) if flow.is_write_in() => Some(format!("{} write-in", form::section_key(s))),
                 _ => None,
@@ -286,8 +295,16 @@ fn lot_views(book: &Book, names: &Names) -> Result<Vec<LotView>> {
     let mut out = Vec::new();
     for lot in book.lots()? {
         let mine: Vec<&Balance> = balances.iter().filter(|b| b.lot_id == lot.id).collect();
-        let bulk: Gallons = mine.iter().filter(|b| b.account == "bulk").map(|b| b.gallons).sum();
-        let bottled: Gallons = mine.iter().filter(|b| b.account == "bottled").map(|b| b.gallons).sum();
+        let bulk: Gallons = mine
+            .iter()
+            .filter(|b| b.account == "bulk")
+            .map(|b| b.gallons)
+            .sum();
+        let bottled: Gallons = mine
+            .iter()
+            .filter(|b| b.account == "bottled")
+            .map(|b| b.gallons)
+            .sum();
         let mut vessels: Vec<String> = mine
             .iter()
             .filter_map(|b| b.vessel_id.as_ref().map(|v| names.vessel(v)))
@@ -363,7 +380,11 @@ fn lot_detail(book: &Book, names: &Names, id: &str) -> Result<Value> {
                             "{} {}{}",
                             vintage,
                             b.vineyard,
-                            if b.ava.is_empty() { String::new() } else { format!(", {}", b.ava) }
+                            if b.ava.is_empty() {
+                                String::new()
+                            } else {
+                                format!(", {}", b.ava)
+                            }
                         ),
                     ),
                     None => ("Unknown block".into(), vintage.to_string()),
@@ -700,8 +721,15 @@ fn dashboard(book: &Book, names: &Names) -> Result<Value> {
             _ => {}
         }
         if matches!(v.status, "wine") && v.vessel.kind != VesselKind::Barrel {
-            let stale = v.last_gauge.as_ref().map(|g| g.days_ago > 60).unwrap_or(true);
-            let quiet = v.last_activity.map(|d| (today() - d).num_days() > 60).unwrap_or(true);
+            let stale = v
+                .last_gauge
+                .as_ref()
+                .map(|g| g.days_ago > 60)
+                .unwrap_or(true);
+            let quiet = v
+                .last_activity
+                .map(|d| (today() - d).num_days() > 60)
+                .unwrap_or(true);
             if stale && quiet {
                 alerts.push(json!({"level": "info", "message": format!("{} has not been gauged in over 60 days", v.vessel.code), "vessel_id": v.vessel.id}));
             }
@@ -722,7 +750,10 @@ fn dashboard(book: &Book, names: &Names) -> Result<Value> {
         if e.variance.is_positive() {
             recent_loss += e.variance;
         }
-        if e.variance.is_positive() && winery.loss_alert_percent > 0.0 && e.variance_percent > winery.loss_alert_percent {
+        if e.variance.is_positive()
+            && winery.loss_alert_percent > 0.0
+            && e.variance_percent > winery.loss_alert_percent
+        {
             alerts.push(json!({
                 "level": "warn",
                 "message": format!("{}: {} gal loss ({:.1}%) on {}", e.vessels.join(", "), e.variance, e.variance_percent, e.row.entry.date),
@@ -843,10 +874,11 @@ pub fn call(book: &mut Book, method: &str, p: Value) -> Result<Value> {
                 limit: Some(f.limit.unwrap_or(500).min(5000)),
                 ids: None,
             })?;
-            json!(rows
-                .into_iter()
-                .map(|r| entry_view(book, &n, r))
-                .collect::<Result<Vec<_>>>()?)
+            json!(
+                rows.into_iter()
+                    .map(|r| entry_view(book, &n, r))
+                    .collect::<Result<Vec<_>>>()?
+            )
         }
         "entries.get" => {
             let IdParam { id } = params(p)?;
@@ -1003,13 +1035,23 @@ pub fn pdf_filename(r: &crate::report::Report) -> String {
         .winery
         .name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .collect::<String>()
         .split('-')
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join("-");
-    format!("5120-17-{}-{}.pdf", if name.is_empty() { "winery" } else { &name }, r.period.key)
+    format!(
+        "5120-17-{}-{}.pdf",
+        if name.is_empty() { "winery" } else { &name },
+        r.period.key
+    )
 }
 
 /// Turn an error into the JSON body front ends display.
@@ -1052,7 +1094,10 @@ mod tests {
             .decode(pdf["base64"].as_str().unwrap())
             .unwrap();
         assert!(bytes.starts_with(b"%PDF-"));
-        assert_eq!(pdf["filename"], "5120-17-juniper-ridge-cellars-demo-2026.pdf");
+        assert_eq!(
+            pdf["filename"],
+            "5120-17-juniper-ridge-cellars-demo-2026.pdf"
+        );
     }
 
     #[test]
@@ -1098,9 +1143,19 @@ mod tests {
         assert!(d["composition"].as_array().unwrap().len() >= 3);
         assert_eq!(d["family"]["children"].as_array().unwrap().len(), 1);
         let blocks = call(&mut b, "blocks.list", Value::Null).unwrap();
-        let hr3 = blocks.as_array().unwrap().iter().find(|x| x["code"] == "HR-3").unwrap();
+        let hr3 = blocks
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["code"] == "HR-3")
+            .unwrap();
         let t = call(&mut b, "blocks.trace", json!({"id": hr3["id"]})).unwrap();
-        let codes: Vec<&str> = t["lots"].as_array().unwrap().iter().map(|l| l["code"].as_str().unwrap()).collect();
+        let codes: Vec<&str> = t["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["code"].as_str().unwrap())
+            .collect();
         assert!(codes.contains(&"25CAB-B"));
         assert!(codes.contains(&"25ME"));
     }
@@ -1109,7 +1164,13 @@ mod tests {
     fn record_and_void_round_trip() {
         let mut b = book();
         let vessels = call(&mut b, "vessels.list", Value::Null).unwrap();
-        let t3 = vessels.as_array().unwrap().iter().find(|v| v["code"] == "T3").unwrap()["id"].clone();
+        let t3 = vessels
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["code"] == "T3")
+            .unwrap()["id"]
+            .clone();
         let r = call(
             &mut b,
             "entries.record",
@@ -1119,8 +1180,19 @@ mod tests {
         assert_eq!(r["variance"], 4.0);
         let id = r["entry"]["id"].clone();
         let e = call(&mut b, "entries.get", json!({"id": id})).unwrap();
-        assert!(e["postings"].as_array().unwrap().iter().any(|p| p["form_line"] == "A29"));
-        call(&mut b, "entries.void", json!({"id": id, "reason": "misread dipstick"})).unwrap();
+        assert!(
+            e["postings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["form_line"] == "A29")
+        );
+        call(
+            &mut b,
+            "entries.void",
+            json!({"id": id, "reason": "misread dipstick"}),
+        )
+        .unwrap();
         let err = call(&mut b, "entries.void", json!({"id": id, "reason": "again"})).unwrap_err();
         assert!(err.to_string().contains("already voided"));
     }
@@ -1129,7 +1201,13 @@ mod tests {
     fn rejects_overdraw_and_bad_methods() {
         let mut b = book();
         let vessels = call(&mut b, "vessels.list", Value::Null).unwrap();
-        let t3 = vessels.as_array().unwrap().iter().find(|v| v["code"] == "T3").unwrap()["id"].clone();
+        let t3 = vessels
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["code"] == "T3")
+            .unwrap()["id"]
+            .clone();
         let err = call(
             &mut b,
             "entries.record",

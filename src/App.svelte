@@ -266,5 +266,8 @@
     .hide-sm {
       display: none;
     }
+    .who {
+      display: none;
+    }
   }
 </style>

@@ -71,10 +71,10 @@ fn hash_token(token: &str) -> String {
 
 impl Db {
     pub fn open(path: &FsPath) -> anyhow::Result<Db> {
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent)?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
         }
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -84,6 +84,7 @@ impl Db {
         Ok(Db { conn })
     }
 
+    #[cfg(test)]
     pub fn open_in_memory() -> anyhow::Result<Db> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
@@ -106,7 +107,13 @@ impl Db {
         Ok((id, secret))
     }
 
-    pub fn insert_token(&self, id: &str, book: &str, label: &str, secret: &str) -> anyhow::Result<()> {
+    pub fn insert_token(
+        &self,
+        id: &str,
+        book: &str,
+        label: &str,
+        secret: &str,
+    ) -> anyhow::Result<()> {
         if secret.len() < 16 {
             anyhow::bail!("tokens must be at least 16 characters");
         }
@@ -180,14 +187,8 @@ impl Db {
             )?;
             let at = now();
             for e in events {
-                accepted += stmt.execute(params![
-                    book,
-                    e.id,
-                    e.hlc,
-                    e.device,
-                    e.body.to_string(),
-                    at
-                ])?;
+                accepted +=
+                    stmt.execute(params![book, e.id, e.hlc, e.device, e.body.to_string(), at])?;
             }
         }
         tx.commit()?;
@@ -256,7 +257,9 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(|| async { "ok" }))
         .route("/v1/info", get(info))
         .route("/v1/books/{book}/events", get(pull).post(push))
-        .layer(tower_http::limit::RequestBodyLimitLayer::new(16 * 1024 * 1024))
+        .layer(tower_http::limit::RequestBodyLimitLayer::new(
+            16 * 1024 * 1024,
+        ))
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(state)
 }
@@ -291,7 +294,9 @@ async fn authorize(state: &AppState, headers: &HeaderMap, book: &str) -> Result<
     }
     let db = state.db.clone();
     let granted = tokio::task::spawn_blocking(move || {
-        db.lock().unwrap_or_else(|p| p.into_inner()).token_book(&token)
+        db.lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .token_book(&token)
     })
     .await
     .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
@@ -323,7 +328,13 @@ async fn push(
         );
     }
     for e in &req.events {
-        if e.id.is_empty() || e.id.len() > 64 || e.hlc.is_empty() || e.hlc.len() > 128 || e.device.len() > 64 || !e.body.is_object() {
+        if e.id.is_empty()
+            || e.id.len() > 64
+            || e.hlc.is_empty()
+            || e.hlc.len() > 128
+            || e.device.len() > 64
+            || !e.body.is_object()
+        {
             return err(StatusCode::BAD_REQUEST, format!("malformed event {}", e.id));
         }
     }
@@ -388,7 +399,8 @@ mod tests {
     fn setup() -> (Router, String) {
         let db = Db::open_in_memory().unwrap();
         let (_, token) = db.create_token("hillside", "cellar tablet").unwrap();
-        db.insert_token("other", "elsewhere", "x", "another-token-0123456789").unwrap();
+        db.insert_token("other", "elsewhere", "x", "another-token-0123456789")
+            .unwrap();
         let state = AppState {
             db: Arc::new(Mutex::new(db)),
             version: "test".into(),
@@ -410,14 +422,19 @@ mod tests {
         let resp = app.clone().oneshot(req).await.unwrap();
         let status = resp.status();
         let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-        (status, serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null))
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+        )
     }
 
     fn push_req(token: &str, book: &str, events: Vec<WireEvent>) -> Request<Body> {
         Request::post(format!("/v1/books/{book}/events"))
             .header("authorization", format!("Bearer {token}"))
             .header("content-type", "application/json")
-            .body(Body::from(serde_json::to_vec(&PushRequest { events }).unwrap()))
+            .body(Body::from(
+                serde_json::to_vec(&PushRequest { events }).unwrap(),
+            ))
             .unwrap()
     }
 
@@ -432,10 +449,12 @@ mod tests {
         assert_eq!(v["duplicates"], 1);
 
         let get = |after: i64, limit: usize| {
-            Request::get(format!("/v1/books/hillside/events?after={after}&limit={limit}"))
-                .header("authorization", format!("Bearer {token}"))
-                .body(Body::empty())
-                .unwrap()
+            Request::get(format!(
+                "/v1/books/hillside/events?after={after}&limit={limit}"
+            ))
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap()
         };
         let (s, v) = send(&app, get(0, 2)).await;
         assert_eq!(s, StatusCode::OK);
@@ -451,9 +470,15 @@ mod tests {
     #[tokio::test]
     async fn auth_rules() {
         let (app, token) = setup();
-        let no_auth = Request::get("/v1/books/hillside/events").body(Body::empty()).unwrap();
+        let no_auth = Request::get("/v1/books/hillside/events")
+            .body(Body::empty())
+            .unwrap();
         assert_eq!(send(&app, no_auth).await.0, StatusCode::UNAUTHORIZED);
-        let (s, _) = send(&app, push_req("wrong-token-wrong-token", "hillside", vec![ev("a")])).await;
+        let (s, _) = send(
+            &app,
+            push_req("wrong-token-wrong-token", "hillside", vec![ev("a")]),
+        )
+        .await;
         assert_eq!(s, StatusCode::UNAUTHORIZED);
         let (s, _) = send(&app, push_req(&token, "elsewhere", vec![ev("a")])).await;
         assert_eq!(s, StatusCode::FORBIDDEN);
@@ -503,11 +528,17 @@ mod tests {
             assert_eq!(r.pulled, office.event_count().unwrap().0 as usize);
 
             let period = Period::parse("2026").unwrap();
-            let snap = |b: &Book| serde_json::to_string(&b.report(&period).unwrap().snapshot()).unwrap();
+            let snap =
+                |b: &Book| serde_json::to_string(&b.report(&period).unwrap().snapshot()).unwrap();
             assert_eq!(snap(&office), snap(&tablet));
 
             // A gauge logged on the tablet reaches the office.
-            let t3 = tablet.vessels().unwrap().into_iter().find(|v| v.code == "T3").unwrap();
+            let t3 = tablet
+                .vessels()
+                .unwrap()
+                .into_iter()
+                .find(|v| v.code == "T3")
+                .unwrap();
             let intent = serde_json::from_value(serde_json::json!({
                 "kind": "gauge", "date": "2026-12-05", "vessel_id": t3.id, "measured_gallons": 197
             }))

@@ -38,19 +38,37 @@ fn month_end(y: i32, m: u32) -> NaiveDate {
 }
 
 const MONTHS: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August", "September",
-    "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 impl Period {
     fn make(frequency: Frequency, start: NaiveDate, end: NaiveDate) -> Period {
         let (key, label) = match frequency {
-            Frequency::Annual => (start.year().to_string(), format!("Calendar year {}", start.year())),
+            Frequency::Annual => (
+                start.year().to_string(),
+                format!("Calendar year {}", start.year()),
+            ),
             Frequency::Quarterly => {
                 let q = (start.month() - 1) / 3 + 1;
                 (
                     format!("{}-Q{q}", start.year()),
-                    format!("Q{q} {} ({} – {})", start.year(), MONTHS[start.month0() as usize], MONTHS[end.month0() as usize]),
+                    format!(
+                        "Q{q} {} ({} – {})",
+                        start.year(),
+                        MONTHS[start.month0() as usize],
+                        MONTHS[end.month0() as usize]
+                    ),
                 )
             }
             Frequency::Monthly => (
@@ -77,14 +95,20 @@ impl Period {
                 let sm = q0 * 3 + 1;
                 Period::make(frequency, ymd(y, sm, 1), month_end(y, sm + 2))
             }
-            Frequency::Monthly => {
-                Period::make(frequency, ymd(y, date.month(), 1), month_end(y, date.month()))
-            }
+            Frequency::Monthly => Period::make(
+                frequency,
+                ymd(y, date.month(), 1),
+                month_end(y, date.month()),
+            ),
         }
     }
 
     pub fn parse(key: &str) -> Result<Period> {
-        let bad = || Error::Invalid(format!("unknown period `{key}` (use 2026, 2026-Q3 or 2026-07)"));
+        let bad = || {
+            Error::Invalid(format!(
+                "unknown period `{key}` (use 2026, 2026-Q3 or 2026-07)"
+            ))
+        };
         let (year, rest) = match key.split_once('-') {
             Some((y, r)) => (y, Some(r)),
             None => (key, None),
@@ -100,7 +124,10 @@ impl Period {
                 if !(1..=4).contains(&q) {
                     return Err(bad());
                 }
-                Ok(Period::containing(ymd(y, (q - 1) * 3 + 1, 1), Frequency::Quarterly))
+                Ok(Period::containing(
+                    ymd(y, (q - 1) * 3 + 1, 1),
+                    Frequency::Quarterly,
+                ))
             }
             Some(r) => {
                 let m: u32 = r.parse().map_err(|_| bad())?;
@@ -274,10 +301,7 @@ fn holding_account(section: Section) -> &'static str {
 }
 
 /// Assign write-in labels to write-in slots in a stable order.
-fn write_in_slots(
-    section: Section,
-    rows: &[FlowRow],
-) -> (HashMap<u8, Vec<String>>, Vec<String>) {
+fn write_in_slots(section: Section, rows: &[FlowRow]) -> (HashMap<u8, Vec<String>>, Vec<String>) {
     let mut slots: HashMap<u8, Vec<String>> = HashMap::new();
     let mut warnings = Vec::new();
     let mut by_flow: BTreeMap<Flow, Vec<u8>> = BTreeMap::new();
@@ -289,7 +313,9 @@ fn write_in_slots(
     for (flow, numbers) in by_flow {
         let mut totals: BTreeMap<String, i64> = BTreeMap::new();
         for r in rows.iter().filter(|r| r.flow == flow) {
-            *totals.entry(r.label.clone().unwrap_or_default()).or_default() += r.amount.milli();
+            *totals
+                .entry(r.label.clone().unwrap_or_default())
+                .or_default() += r.amount.milli();
         }
         let labels: Vec<String> = totals
             .into_iter()
@@ -393,13 +419,17 @@ impl Book {
                             None
                         };
                         for r in sec_rows.iter().filter(|r| r.flow == flow) {
-                            if let Some(ls) = &labels {
-                                if !ls.contains(&r.label.clone().unwrap_or_default()) {
-                                    continue;
-                                }
+                            if let Some(ls) = &labels
+                                && !ls.contains(&r.label.clone().unwrap_or_default())
+                            {
+                                continue;
                             }
                             if let Some(c) = r.class.column() {
-                                exact[c] += if flow.is_increase() { -r.amount } else { r.amount };
+                                exact[c] += if flow.is_increase() {
+                                    -r.amount
+                                } else {
+                                    r.amount
+                                };
                                 drill[c] = true;
                             }
                         }
@@ -411,8 +441,8 @@ impl Book {
                         values = subtotal;
                         after_subtotal = true;
                         for line in &lines_out {
-                            for c in 0..6 {
-                                exact[c] += line.exact[c];
+                            for (e, add) in exact.iter_mut().zip(line.exact) {
+                                *e += add;
                             }
                         }
                     }
@@ -425,8 +455,8 @@ impl Book {
                     }
                     LineKind::Total => {
                         values = subtotal;
-                        for c in 0..6 {
-                            exact[c] = lines_out
+                        for (c, e) in exact.iter_mut().enumerate() {
+                            *e = lines_out
                                 .iter()
                                 .skip_while(|l| l.kind != "subtotal")
                                 .skip(1)
@@ -501,7 +531,10 @@ impl Book {
                         ),
                     });
                 }
-                for l in lines_out.iter().filter(|l| l.kind == "flow" || l.kind == "write_in") {
+                for l in lines_out
+                    .iter()
+                    .filter(|l| l.kind == "flow" || l.kind == "write_in")
+                {
                     if l.values[c] < 0 {
                         checks.push(Check {
                             level: "error".into(),
@@ -535,11 +568,16 @@ impl Book {
         if a8 != b10 {
             checks.push(Check {
                 level: "error".into(),
-                message: "Section A line 8 (dumped to bulk) does not equal Section B line 10".into(),
+                message: "Section A line 8 (dumped to bulk) does not equal Section B line 10"
+                    .into(),
             });
         }
         for s in &sections {
-            let sub = s.lines.iter().find(|l| l.kind == "subtotal").map(|l| l.values);
+            let sub = s
+                .lines
+                .iter()
+                .find(|l| l.kind == "subtotal")
+                .map(|l| l.values);
             let tot = s.lines.iter().find(|l| l.kind == "total").map(|l| l.values);
             if sub != tot {
                 checks.push(Check {
@@ -558,7 +596,10 @@ impl Book {
                 };
                 checks.push(Check {
                     level: "error".into(),
-                    message: format!("{what} is negative on the book ({} gal) at period end", b.gallons),
+                    message: format!(
+                        "{what} is negative on the book ({} gal) at period end",
+                        b.gallons
+                    ),
                 });
             }
         }
@@ -680,7 +721,13 @@ impl Book {
     }
 
     /// The cellar entries (or balances) behind one cell of the report.
-    pub fn report_cell(&self, period: &Period, section: &str, line: u8, column: usize) -> Result<CellDetail> {
+    pub fn report_cell(
+        &self,
+        period: &Period,
+        section: &str,
+        line: u8,
+        column: usize,
+    ) -> Result<CellDetail> {
         let sec = section_of(section)?;
         if column >= 6 {
             return invalid("column must be 0..5");
@@ -693,15 +740,17 @@ impl Book {
             .clone();
         let account = holding_account(sec);
         let mut sources = Vec::new();
-        let explanation;
-        match rl.kind.as_str() {
+        let explanation = match rl.kind.as_str() {
             "opening" | "closing" => {
                 let balances = if rl.kind == "opening" {
                     self.balances_before(period.start)?
                 } else {
                     self.balances(Some(period.end))?
                 };
-                for b in balances.iter().filter(|b| b.account == account && b.class == class) {
+                for b in balances
+                    .iter()
+                    .filter(|b| b.account == account && b.class == class)
+                {
                     let lot = self.lot(&b.lot_id).map(|l| l.code).unwrap_or_default();
                     let description = match &b.vessel_id {
                         Some(v) => format!(
@@ -719,7 +768,7 @@ impl Book {
                     });
                 }
                 sources.sort_by(|a, b| crate::store::natural_cmp(&a.description, &b.description));
-                explanation = if rl.kind == "opening" {
+                if rl.kind == "opening" {
                     match &report.opening_from_filing {
                         Some(k) => format!(
                             "Carried from line {} of the report filed for {k}. Book balances on {} are listed below.",
@@ -730,13 +779,15 @@ impl Book {
                     }
                 } else {
                     "Line 12 minus lines 13–30 (Section A) or line 7 minus lines 8–19 (Section B). Book balances at period end are listed below.".to_string()
-                };
+                }
             }
             "subtotal" | "total" => {
-                explanation = "Sum of the lines above; tap those lines to see their entries.".into();
+                "Sum of the lines above; tap those lines to see their entries.".to_string()
             }
             _ => {
-                let flow = rl.flow.ok_or_else(|| Error::Invalid("line has no flow".into()))?;
+                let flow = rl
+                    .flow
+                    .ok_or_else(|| Error::Invalid("line has no flow".into()))?;
                 let labels: Option<Vec<String>> = if rl.kind == "write_in" {
                     Some(rl.label.split("; ").map(str::to_string).collect())
                 } else {
@@ -745,13 +796,16 @@ impl Book {
                 let rows = self.flows_between(period.start, period.end)?;
                 let mut by_entry: BTreeMap<String, Gallons> = BTreeMap::new();
                 for r in rows.iter().filter(|r| r.flow == flow && r.class == class) {
-                    if let Some(ls) = &labels {
-                        if !ls.contains(&r.label.clone().unwrap_or_default()) {
-                            continue;
-                        }
+                    if let Some(ls) = &labels
+                        && !ls.contains(&r.label.clone().unwrap_or_default())
+                    {
+                        continue;
                     }
-                    *by_entry.entry(r.entry_id.clone()).or_default() +=
-                        if flow.is_increase() { -r.amount } else { r.amount };
+                    *by_entry.entry(r.entry_id.clone()).or_default() += if flow.is_increase() {
+                        -r.amount
+                    } else {
+                        r.amount
+                    };
                 }
                 let ids: Vec<String> = by_entry.keys().cloned().collect();
                 let entries = self.entries(&crate::store::EntryFilter {
@@ -774,15 +828,15 @@ impl Book {
                         gallons: by_entry.get(&row.entry.id).copied().unwrap_or_default(),
                     });
                 }
-                explanation = format!(
+                format!(
                     "{} entries in column ({}) between {} and {}.",
                     flow.label(),
                     class.letter(),
                     period.start,
                     period.end
-                );
+                )
             }
-        }
+        };
         Ok(CellDetail {
             section: form::section_key(sec).into(),
             line,
@@ -797,7 +851,12 @@ impl Book {
     }
 
     /// Mark a period as filed, storing the values as reported.
-    pub fn file_report(&mut self, period: &Period, filed_on: NaiveDate, note: &str) -> Result<Filing> {
+    pub fn file_report(
+        &mut self,
+        period: &Period,
+        filed_on: NaiveDate,
+        note: &str,
+    ) -> Result<Filing> {
         let report = self.report(period)?;
         if !report.is_balanced() {
             return invalid("the report has errors; fix them before marking it filed");

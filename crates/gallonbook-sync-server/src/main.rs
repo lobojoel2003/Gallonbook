@@ -35,7 +35,12 @@ fn version() -> &'static str {
 #[command(name = "gallonbook-sync", version = version(), about = "Self-hosted sync server for Gallonbook")]
 struct Cli {
     /// SQLite database file.
-    #[arg(long, global = true, env = "GALLONBOOK_SYNC_DB", default_value = "gallonbook-sync.db")]
+    #[arg(
+        long,
+        global = true,
+        env = "GALLONBOOK_SYNC_DB",
+        default_value = "gallonbook-sync.db"
+    )]
     db: PathBuf,
     #[command(subcommand)]
     command: Command,
@@ -71,7 +76,9 @@ enum TokenCommand {
         label: String,
     },
     List,
-    Revoke { id: String },
+    Revoke {
+        id: String,
+    },
 }
 
 fn main() -> Result<()> {

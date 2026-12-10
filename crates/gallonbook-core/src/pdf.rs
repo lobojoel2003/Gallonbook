@@ -98,7 +98,7 @@ fn char_width(font: Font, b: u8) -> u16 {
         32..=126 => table[(b - 32) as usize],
         0x96 => 556,
         0x97 => 1000,
-        0x92 | 0x93 | 0x94 => 333,
+        0x92..=0x94 => 333,
         0x95 => 350,
         0xB7 => 278,
         0xD7 => 584,
@@ -163,6 +163,7 @@ impl Page {
         Page { c: Content::new() }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn text(&mut self, x: f32, y: f32, size: f32, font: Font, s: &str, align: Align, gray: f32) {
         if s.is_empty() {
             return;
@@ -190,6 +191,7 @@ impl Page {
         self.c.stroke();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn fill(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, g: f32, b: f32) {
         self.c.set_fill_rgb(r, g, b);
         self.c.rect(x, y, w, h);
@@ -214,29 +216,81 @@ fn checkbox(p: &mut Page, x: f32, y: f32, checked: bool, label: &str) {
     p.text(x + 10.0, y, 7.5, Font::Regular, label, Align::Left, 0.1);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn field(p: &mut Page, x: f32, y: f32, w: f32, h: f32, n: &str, label: &str, value: &[String]) {
     p.frame(x, y - h, w, h, 0.5, 0.55);
     p.text(x + 3.0, y - 8.0, 6.0, Font::Bold, n, Align::Left, 0.35);
-    p.text(x + 3.0 + text_width(Font::Bold, 6.0, n) + 3.0, y - 8.0, 6.0, Font::Regular, label, Align::Left, 0.35);
+    p.text(
+        x + 3.0 + text_width(Font::Bold, 6.0, n) + 3.0,
+        y - 8.0,
+        6.0,
+        Font::Regular,
+        label,
+        Align::Left,
+        0.35,
+    );
     let mut yy = y - 19.0;
     for v in value {
-        p.text(x + 5.0, yy, 9.0, Font::Regular, &fit(Font::Regular, 9.0, v, w - 10.0), Align::Left, 0.0);
+        p.text(
+            x + 5.0,
+            yy,
+            9.0,
+            Font::Regular,
+            &fit(Font::Regular, 9.0, v, w - 10.0),
+            Align::Left,
+            0.0,
+        );
         yy -= 10.5;
     }
 }
 
 fn header(p: &mut Page, r: &Report, y: &mut f32) {
     // Title band.
-    p.fill(MARGIN, *y - 34.0, PAGE_W - 2.0 * MARGIN, 34.0, WINE.0, WINE.1, WINE.2);
-    p.text(MARGIN + 10.0, *y - 15.0, 13.0, Font::Bold, "Worksheet for TTB F 5120.17", Align::Left, 1.0);
-    p.text(MARGIN + 10.0, *y - 27.0, 8.0, Font::Regular, "Report of Wine Premises Operations — Part I, line for line", Align::Left, 1.0);
-    p.text(PAGE_W - MARGIN - 10.0, *y - 15.0, 9.0, Font::Bold, &r.period.label, Align::Right, 1.0);
+    p.fill(
+        MARGIN,
+        *y - 34.0,
+        PAGE_W - 2.0 * MARGIN,
+        34.0,
+        WINE.0,
+        WINE.1,
+        WINE.2,
+    );
+    p.text(
+        MARGIN + 10.0,
+        *y - 15.0,
+        13.0,
+        Font::Bold,
+        "Worksheet for TTB F 5120.17",
+        Align::Left,
+        1.0,
+    );
+    p.text(
+        MARGIN + 10.0,
+        *y - 27.0,
+        8.0,
+        Font::Regular,
+        "Report of Wine Premises Operations — Part I, line for line",
+        Align::Left,
+        1.0,
+    );
+    p.text(
+        PAGE_W - MARGIN - 10.0,
+        *y - 15.0,
+        9.0,
+        Font::Bold,
+        &r.period.label,
+        Align::Right,
+        1.0,
+    );
     p.text(
         PAGE_W - MARGIN - 10.0,
         *y - 27.0,
         7.5,
         Font::Regular,
-        &format!("{} to {} · due {}", r.period.start, r.period.end, r.period.due),
+        &format!(
+            "{} to {} · due {}",
+            r.period.start, r.period.end, r.period.due
+        ),
         Align::Right,
         1.0,
     );
@@ -258,33 +312,122 @@ fn header(p: &mut Page, r: &Report, y: &mut f32) {
     let h = 32.0;
     let addr = [
         w.address.street.clone(),
-        format!("{}{}{} {}", w.address.city, if w.address.city.is_empty() { "" } else { ", " }, w.address.state, w.address.zip)
-            .trim()
-            .to_string(),
+        format!(
+            "{}{}{} {}",
+            w.address.city,
+            if w.address.city.is_empty() { "" } else { ", " },
+            w.address.state,
+            w.address.zip
+        )
+        .trim()
+        .to_string(),
     ];
-    field(p, MARGIN, *y, half * 0.55, h, "1", "REGISTRY NUMBER", &[w.registry_number.clone()]);
-    field(p, MARGIN + half * 0.55, *y, half * 0.45, h, "2", "EMPLOYER ID (EIN)", &[w.ein.clone()]);
-    let proprietor = if w.proprietor.is_empty() { w.name.clone() } else { w.proprietor.clone() };
-    field(p, MARGIN + half, *y, half, h, "3", "PROPRIETOR", &[proprietor]);
+    field(
+        p,
+        MARGIN,
+        *y,
+        half * 0.55,
+        h,
+        "1",
+        "REGISTRY NUMBER",
+        std::slice::from_ref(&w.registry_number),
+    );
+    field(
+        p,
+        MARGIN + half * 0.55,
+        *y,
+        half * 0.45,
+        h,
+        "2",
+        "EMPLOYER ID (EIN)",
+        std::slice::from_ref(&w.ein),
+    );
+    let proprietor = if w.proprietor.is_empty() {
+        w.name.clone()
+    } else {
+        w.proprietor.clone()
+    };
+    field(
+        p,
+        MARGIN + half,
+        *y,
+        half,
+        h,
+        "3",
+        "PROPRIETOR",
+        &[proprietor],
+    );
     *y -= h;
-    field(p, MARGIN, *y, half, 42.0, "4", "OPERATED BY / ADDRESS", &[
-        w.name.clone(),
-        [addr[0].clone(), addr[1].clone()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(", "),
-    ]);
+    field(
+        p,
+        MARGIN,
+        *y,
+        half,
+        42.0,
+        "4",
+        "OPERATED BY / ADDRESS",
+        &[
+            w.name.clone(),
+            [addr[0].clone(), addr[1].clone()]
+                .iter()
+                .filter(|s| !s.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", "),
+        ],
+    );
     p.frame(MARGIN + half, *y - 42.0, half, 42.0, 0.5, 0.55);
-    p.text(MARGIN + half + 3.0, *y - 8.0, 6.0, Font::Bold, "5", Align::Left, 0.35);
-    p.text(MARGIN + half + 9.0, *y - 8.0, 6.0, Font::Regular, "REPORTING PERIOD", Align::Left, 0.35);
+    p.text(
+        MARGIN + half + 3.0,
+        *y - 8.0,
+        6.0,
+        Font::Bold,
+        "5",
+        Align::Left,
+        0.35,
+    );
+    p.text(
+        MARGIN + half + 9.0,
+        *y - 8.0,
+        6.0,
+        Font::Regular,
+        "REPORTING PERIOD",
+        Align::Left,
+        0.35,
+    );
     let f = r.period.frequency;
     use crate::model::Frequency;
-    checkbox(p, MARGIN + half + 8.0, *y - 21.0, f == Frequency::Monthly, "Monthly");
-    checkbox(p, MARGIN + half + 68.0, *y - 21.0, f == Frequency::Quarterly, "Quarterly");
-    checkbox(p, MARGIN + half + 132.0, *y - 21.0, f == Frequency::Annual, "Annual");
+    checkbox(
+        p,
+        MARGIN + half + 8.0,
+        *y - 21.0,
+        f == Frequency::Monthly,
+        "Monthly",
+    );
+    checkbox(
+        p,
+        MARGIN + half + 68.0,
+        *y - 21.0,
+        f == Frequency::Quarterly,
+        "Quarterly",
+    );
+    checkbox(
+        p,
+        MARGIN + half + 132.0,
+        *y - 21.0,
+        f == Frequency::Annual,
+        "Annual",
+    );
     p.text(
         MARGIN + half + 8.0,
         *y - 35.0,
         8.0,
         Font::Regular,
-        &format!("From {} to {}", r.period.start.format("%B %-d, %Y"), r.period.end.format("%B %-d, %Y")),
+        &format!(
+            "From {} to {}",
+            r.period.start.format("%B %-d, %Y"),
+            r.period.end.format("%B %-d, %Y")
+        ),
         Align::Left,
         0.0,
     );
@@ -304,7 +447,15 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
     let x0 = MARGIN;
     let table_w = COL_LINE + COL_DESC + 6.0 * COL_NUM;
     // Section heading.
-    p.text(x0, *y, 10.0, Font::Bold, &s.title.to_uppercase(), Align::Left, 0.0);
+    p.text(
+        x0,
+        *y,
+        10.0,
+        Font::Bold,
+        &s.title.to_uppercase(),
+        Align::Left,
+        0.0,
+    );
     p.text(
         x0 + table_w,
         *y,
@@ -312,7 +463,11 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
         Font::Regular,
         &format!(
             "Wine gallons{}",
-            if r.precision == Precision::Tenths { ", tenths" } else { "" }
+            if r.precision == Precision::Tenths {
+                ", tenths"
+            } else {
+                ""
+            }
         ),
         Align::Right,
         0.35,
@@ -322,16 +477,53 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
     let hh = 33.0;
     p.fill(x0, *y - hh, table_w, hh, 0.95, 0.93, 0.90);
     p.frame(x0, *y - hh, table_w, hh, 0.6, 0.3);
-    p.text(x0 + COL_LINE / 2.0, *y - 18.0, 6.5, Font::Bold, "LINE", Align::Center, 0.2);
-    p.text(x0 + COL_LINE + 5.0, *y - 18.0, 6.5, Font::Bold, "DESCRIPTION", Align::Left, 0.2);
+    p.text(
+        x0 + COL_LINE / 2.0,
+        *y - 18.0,
+        6.5,
+        Font::Bold,
+        "LINE",
+        Align::Center,
+        0.2,
+    );
+    p.text(
+        x0 + COL_LINE + 5.0,
+        *y - 18.0,
+        6.5,
+        Font::Bold,
+        "DESCRIPTION",
+        Align::Left,
+        0.2,
+    );
     for (c, class) in TaxClass::FORM.iter().enumerate() {
         let cx = x0 + COL_LINE + COL_DESC + c as f32 * COL_NUM;
         p.rule(cx, *y, cx, *y - hh, 0.4, 0.5);
-        p.text(cx + COL_NUM / 2.0, *y - 8.0, 6.5, Font::Bold, &format!("({})", class.letter()), Align::Center, 0.15);
-        let lines = wrap(Font::Regular, 5.8, &class.label().to_uppercase(), COL_NUM - 4.0);
+        p.text(
+            cx + COL_NUM / 2.0,
+            *y - 8.0,
+            6.5,
+            Font::Bold,
+            &format!("({})", class.letter()),
+            Align::Center,
+            0.15,
+        );
+        let lines = wrap(
+            Font::Regular,
+            5.8,
+            &class.label().to_uppercase(),
+            COL_NUM - 4.0,
+        );
         let mut ly = *y - 15.5;
         for l in lines.iter().take(3) {
-            p.text(cx + COL_NUM / 2.0, ly, 5.8, Font::Regular, l, Align::Center, 0.25);
+            p.text(
+                cx + COL_NUM / 2.0,
+                ly,
+                5.8,
+                Font::Regular,
+                l,
+                Align::Center,
+                0.25,
+            );
             ly -= 6.4;
         }
     }
@@ -341,7 +533,10 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
     let rh = if idx == 0 { 12.2 } else { 12.6 };
     for (i, line) in s.lines.iter().enumerate() {
         let top = *y;
-        let bold = matches!(line.kind.as_str(), "subtotal" | "total" | "closing" | "opening");
+        let bold = matches!(
+            line.kind.as_str(),
+            "subtotal" | "total" | "closing" | "opening"
+        );
         // Inset fills so they never cover the row rules.
         if line.kind == "subtotal" || line.kind == "total" {
             p.fill(x0, top - rh + 0.4, table_w, rh - 0.8, 0.97, 0.94, 0.88);
@@ -349,7 +544,15 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
             p.fill(x0, top - rh + 0.4, table_w, rh - 0.8, 0.985, 0.98, 0.975);
         }
         let baseline = top - rh + 3.6;
-        p.text(x0 + COL_LINE / 2.0, baseline, 7.2, Font::Bold, &line.number.to_string(), Align::Center, 0.2);
+        p.text(
+            x0 + COL_LINE / 2.0,
+            baseline,
+            7.2,
+            Font::Bold,
+            &line.number.to_string(),
+            Align::Center,
+            0.2,
+        );
         let (font, label, gray) = if line.kind == "write_in" {
             if line.label.is_empty() {
                 (Font::Italic, "(write-in)".to_string(), 0.6)
@@ -357,7 +560,11 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
                 (Font::Italic, line.label.clone(), 0.0)
             }
         } else {
-            (if bold { Font::Bold } else { Font::Regular }, line.label.clone(), 0.0)
+            (
+                if bold { Font::Bold } else { Font::Regular },
+                line.label.clone(),
+                0.0,
+            )
         };
         p.text(
             x0 + COL_LINE + 5.0,
@@ -381,7 +588,14 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
             );
         }
         let heavy = line.kind == "subtotal" || line.kind == "total";
-        p.rule(x0, top - rh, x0 + table_w, top - rh, if heavy { 0.8 } else { 0.3 }, if heavy { 0.2 } else { 0.7 });
+        p.rule(
+            x0,
+            top - rh,
+            x0 + table_w,
+            top - rh,
+            if heavy { 0.8 } else { 0.3 },
+            if heavy { 0.2 } else { 0.7 },
+        );
         if heavy {
             p.rule(x0, top, x0 + table_w, top, 0.8, 0.2);
         }
@@ -413,7 +627,15 @@ fn footer(p: &mut Page, r: &Report, page: usize, pages: usize) {
         Align::Left,
         0.4,
     );
-    p.text(PAGE_W - MARGIN, 20.0, 6.5, Font::Regular, &format!("Page {page} of {pages}"), Align::Right, 0.4);
+    p.text(
+        PAGE_W - MARGIN,
+        20.0,
+        6.5,
+        Font::Regular,
+        &format!("Page {page} of {pages}"),
+        Align::Right,
+        0.4,
+    );
 }
 
 fn small_heading(p: &mut Page, y: &mut f32, s: &str) {
@@ -442,25 +664,76 @@ pub fn render(r: &Report) -> Vec<u8> {
     // Page 2: Section B + supporting schedules.
     let mut p2 = Page::new();
     let mut y = PAGE_H - MARGIN - 6.0;
-    p2.text(MARGIN, y, 8.0, Font::Bold, &format!("{} · {} · {}", r.winery.name, r.winery.registry_number, r.period.label), Align::Left, 0.35);
+    p2.text(
+        MARGIN,
+        y,
+        8.0,
+        Font::Bold,
+        &format!(
+            "{} · {} · {}",
+            r.winery.name, r.winery.registry_number, r.period.label
+        ),
+        Align::Left,
+        0.35,
+    );
     y -= 18.0;
     section_table(&mut p2, r, 1, &mut y);
     y -= 22.0;
 
     let prec = r.precision;
     let g = |v: crate::units::Gallons| prec.format_units(v.round_to(prec));
-    small_heading(&mut p2, &mut y, "SUPPORTING SCHEDULE — JUICE AND MUST (not wine; not reported in Part I)");
+    small_heading(
+        &mut p2,
+        &mut y,
+        "SUPPORTING SCHEDULE — JUICE AND MUST (not wine; not reported in Part I)",
+    );
     let col2 = MARGIN + 190.0;
     let col3 = MARGIN + 380.0;
-    kv(&mut p2, MARGIN, y, "On hand beginning of period", &g(r.juice.opening));
-    kv(&mut p2, col2, y, "Fermented into wine", &g(r.juice.fermented));
-    kv(&mut p2, col3, y, "On hand end of period", &g(r.juice.closing));
+    kv(
+        &mut p2,
+        MARGIN,
+        y,
+        "On hand beginning of period",
+        &g(r.juice.opening),
+    );
+    kv(
+        &mut p2,
+        col2,
+        y,
+        "Fermented into wine",
+        &g(r.juice.fermented),
+    );
+    kv(
+        &mut p2,
+        col3,
+        y,
+        "On hand end of period",
+        &g(r.juice.closing),
+    );
     y -= 11.0;
-    kv(&mut p2, MARGIN, y, "Produced (crush / press)", &g(r.juice.produced));
+    kv(
+        &mut p2,
+        MARGIN,
+        y,
+        "Produced (crush / press)",
+        &g(r.juice.produced),
+    );
     kv(&mut p2, col2, y, "Removed", &g(r.juice.removed));
     y -= 11.0;
-    kv(&mut p2, MARGIN, y, "Received / gains", &g(r.juice.received + r.juice.gains));
-    kv(&mut p2, col2, y, "Losses (lees, pomace)", &g(r.juice.losses));
+    kv(
+        &mut p2,
+        MARGIN,
+        y,
+        "Received / gains",
+        &g(r.juice.received + r.juice.gains),
+    );
+    kv(
+        &mut p2,
+        col2,
+        y,
+        "Losses (lees, pomace)",
+        &g(r.juice.losses),
+    );
     y -= 11.0;
     if !r.juice.in_fermenters.is_empty() {
         let list: Vec<String> = r
@@ -469,21 +742,58 @@ pub fn render(r: &Report) -> Vec<u8> {
             .iter()
             .map(|(v, gal)| format!("{v} {}", g(*gal)))
             .collect();
-        p2.text(MARGIN, y, 7.2, Font::Italic, &fit(Font::Italic, 7.2, &format!("In fermenters at end of period: {}", list.join(" · ")), PAGE_W - 2.0 * MARGIN), Align::Left, 0.2);
+        p2.text(
+            MARGIN,
+            y,
+            7.2,
+            Font::Italic,
+            &fit(
+                Font::Italic,
+                7.2,
+                &format!("In fermenters at end of period: {}", list.join(" · ")),
+                PAGE_W - 2.0 * MARGIN,
+            ),
+            Align::Left,
+            0.2,
+        );
         y -= 11.0;
     }
     y -= 8.0;
 
     small_heading(&mut p2, &mut y, "FRUIT CRUSHED THIS PERIOD");
     if r.fruit.is_empty() {
-        p2.text(MARGIN, y, 7.5, Font::Italic, "No crush entries in this period.", Align::Left, 0.4);
+        p2.text(
+            MARGIN,
+            y,
+            7.5,
+            Font::Italic,
+            "No crush entries in this period.",
+            Align::Left,
+            0.4,
+        );
         y -= 11.0;
     } else {
         for (i, f) in r.fruit.iter().enumerate() {
             let x = if i % 2 == 0 { MARGIN } else { MARGIN + 270.0 };
             p2.text(x, y, 7.5, Font::Regular, &f.variety, Align::Left, 0.1);
-            p2.text(x + 170.0, y, 7.5, Font::Bold, &format!("{:.2} tons", f.tons), Align::Right, 0.0);
-            p2.text(x + 240.0, y, 7.5, Font::Regular, &format!("{} gal juice", g(f.juice)), Align::Right, 0.2);
+            p2.text(
+                x + 170.0,
+                y,
+                7.5,
+                Font::Bold,
+                &format!("{:.2} tons", f.tons),
+                Align::Right,
+                0.0,
+            );
+            p2.text(
+                x + 240.0,
+                y,
+                7.5,
+                Font::Regular,
+                &format!("{} gal juice", g(f.juice)),
+                Align::Right,
+                0.2,
+            );
             if i % 2 == 1 || i + 1 == r.fruit.len() {
                 y -= 11.0;
             }
@@ -503,8 +813,19 @@ pub fn render(r: &Report) -> Vec<u8> {
             _ => 0.0,
         };
         p2.text(MARGIN, y, 7.5, Font::Bold, mark, Align::Left, color);
-        for (k, l) in wrap(Font::Regular, 7.2, &c.message, PAGE_W - 2.0 * MARGIN - 20.0).iter().enumerate() {
-            p2.text(MARGIN + 16.0, y - k as f32 * 9.0, 7.2, Font::Regular, l, Align::Left, color);
+        for (k, l) in wrap(Font::Regular, 7.2, &c.message, PAGE_W - 2.0 * MARGIN - 20.0)
+            .iter()
+            .enumerate()
+        {
+            p2.text(
+                MARGIN + 16.0,
+                y - k as f32 * 9.0,
+                7.2,
+                Font::Regular,
+                l,
+                Align::Left,
+                color,
+            );
             if k > 0 {
                 y -= 9.0;
             }
@@ -512,19 +833,58 @@ pub fn render(r: &Report) -> Vec<u8> {
         y -= 11.0;
     }
     if let Some(f) = &r.opening_from_filing {
-        p2.text(MARGIN, y, 7.2, Font::Italic, &format!("Line 1 of each section is carried from the report filed for {f}."), Align::Left, 0.3);
+        p2.text(
+            MARGIN,
+            y,
+            7.2,
+            Font::Italic,
+            &format!("Line 1 of each section is carried from the report filed for {f}."),
+            Align::Left,
+            0.3,
+        );
         y -= 11.0;
     }
     y -= 10.0;
 
     // Signature block (the official form carries the legal declaration).
-    let sig_y = y.min(118.0).max(52.0);
+    let sig_y = y.clamp(52.0, 118.0);
     p2.rule(MARGIN, sig_y, MARGIN + 250.0, sig_y, 0.5, 0.3);
-    p2.text(MARGIN, sig_y - 9.0, 6.5, Font::Regular, &format!("Prepared by{}", if r.winery.signer.is_empty() { String::new() } else { format!(" ({})", r.winery.signer) }), Align::Left, 0.35);
+    p2.text(
+        MARGIN,
+        sig_y - 9.0,
+        6.5,
+        Font::Regular,
+        &format!(
+            "Prepared by{}",
+            if r.winery.signer.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", r.winery.signer)
+            }
+        ),
+        Align::Left,
+        0.35,
+    );
     p2.rule(MARGIN + 290.0, sig_y, MARGIN + 400.0, sig_y, 0.5, 0.3);
-    p2.text(MARGIN + 290.0, sig_y - 9.0, 6.5, Font::Regular, "Date", Align::Left, 0.35);
+    p2.text(
+        MARGIN + 290.0,
+        sig_y - 9.0,
+        6.5,
+        Font::Regular,
+        "Date",
+        Align::Left,
+        0.35,
+    );
     if let Some(f) = &r.filed {
-        p2.text(MARGIN + 430.0, sig_y + 2.0, 8.0, Font::Bold, &format!("Filed {}", f.filed_on), Align::Left, 0.0);
+        p2.text(
+            MARGIN + 430.0,
+            sig_y + 2.0,
+            8.0,
+            Font::Bold,
+            &format!("Filed {}", f.filed_on),
+            Align::Left,
+            0.0,
+        );
     }
     pages.push(p2);
 
@@ -546,7 +906,9 @@ pub fn render(r: &Report) -> Vec<u8> {
     }
     let mut pdf = Pdf::new();
     pdf.catalog(catalog).pages(tree);
-    pdf.pages(tree).kids(page_ids.iter().copied()).count(n as i32);
+    pdf.pages(tree)
+        .kids(page_ids.iter().copied())
+        .count(n as i32);
     for (i, mut page) in pages.into_iter().enumerate() {
         footer(&mut page, r, i + 1, n);
         let mut pw = pdf.page(page_ids[i]);
@@ -563,12 +925,19 @@ pub fn render(r: &Report) -> Vec<u8> {
         pw.finish();
         pdf.stream(content_ids[i], &page.c.finish());
     }
-    for (id, base) in [(f1, "Helvetica"), (f2, "Helvetica-Bold"), (f3, "Helvetica-Oblique")] {
+    for (id, base) in [
+        (f1, "Helvetica"),
+        (f2, "Helvetica-Bold"),
+        (f3, "Helvetica-Oblique"),
+    ] {
         pdf.type1_font(id)
             .base_font(Name(base.as_bytes()))
             .encoding_predefined(Name(b"WinAnsiEncoding"));
     }
-    let title = format!("Form 5120.17 worksheet — {} — {}", r.winery.name, r.period.label);
+    let title = format!(
+        "Form 5120.17 worksheet — {} — {}",
+        r.winery.name, r.period.label
+    );
     let producer = format!("Gallonbook {}", build_info::get().version);
     pdf.document_info(info)
         .title(TextStr(&title))
@@ -586,7 +955,12 @@ mod tests {
         assert!((text_width(Font::Regular, 10.0, "0000") - 22.24).abs() < 0.01);
         let lines = wrap(Font::Regular, 6.0, "ARTIFICIALLY CARBONATED WINE", 52.0);
         assert!(lines.len() >= 2);
-        let f = fit(Font::Regular, 8.0, "A very long write-in description that will not fit", 60.0);
+        let f = fit(
+            Font::Regular,
+            8.0,
+            "A very long write-in description that will not fit",
+            60.0,
+        );
         assert!(f.ends_with("..."));
         assert!(text_width(Font::Regular, 8.0, &f) <= 60.0);
     }

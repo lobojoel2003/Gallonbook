@@ -76,7 +76,9 @@ pub fn configure(book: &Book, cfg: &SyncConfig) -> Result<SyncStatus> {
         return status(book);
     }
     if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return Err(Error::Invalid("server URL must start with http:// or https://".into()));
+        return Err(Error::Invalid(
+            "server URL must start with http:// or https://".into(),
+        ));
     }
     if !valid_book_id(cfg.book.trim()) {
         return Err(Error::Invalid(
@@ -284,11 +286,23 @@ mod tests {
     #[test]
     fn configure_validates() {
         let book = Book::open_in_memory().unwrap();
-        let bad = SyncConfig { url: "ftp://x".into(), book: "b".into(), token: "t".into() };
+        let bad = SyncConfig {
+            url: "ftp://x".into(),
+            book: "b".into(),
+            token: "t".into(),
+        };
         assert!(configure(&book, &bad).is_err());
-        let bad = SyncConfig { url: "https://x".into(), book: "Bad Book".into(), token: "t".into() };
+        let bad = SyncConfig {
+            url: "https://x".into(),
+            book: "Bad Book".into(),
+            token: "t".into(),
+        };
         assert!(configure(&book, &bad).is_err());
-        let ok = SyncConfig { url: "https://sync.example/".into(), book: "cellar".into(), token: "tok".into() };
+        let ok = SyncConfig {
+            url: "https://sync.example/".into(),
+            book: "cellar".into(),
+            token: "tok".into(),
+        };
         let st = configure(&book, &ok).unwrap();
         assert!(st.configured);
         assert_eq!(st.url, "https://sync.example");

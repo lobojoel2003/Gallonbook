@@ -141,11 +141,26 @@ mod tests {
 
     #[test]
     fn abv_to_class() {
-        assert_eq!(TaxClass::still_wine_for_abv(13.5), Some(TaxClass::NotOver16));
-        assert_eq!(TaxClass::still_wine_for_abv(16.0), Some(TaxClass::NotOver16));
-        assert_eq!(TaxClass::still_wine_for_abv(16.1), Some(TaxClass::Over16To21));
-        assert_eq!(TaxClass::still_wine_for_abv(19.5), Some(TaxClass::Over16To21));
-        assert_eq!(TaxClass::still_wine_for_abv(22.0), Some(TaxClass::Over21To24));
+        assert_eq!(
+            TaxClass::still_wine_for_abv(13.5),
+            Some(TaxClass::NotOver16)
+        );
+        assert_eq!(
+            TaxClass::still_wine_for_abv(16.0),
+            Some(TaxClass::NotOver16)
+        );
+        assert_eq!(
+            TaxClass::still_wine_for_abv(16.1),
+            Some(TaxClass::Over16To21)
+        );
+        assert_eq!(
+            TaxClass::still_wine_for_abv(19.5),
+            Some(TaxClass::Over16To21)
+        );
+        assert_eq!(
+            TaxClass::still_wine_for_abv(22.0),
+            Some(TaxClass::Over21To24)
+        );
         assert_eq!(TaxClass::still_wine_for_abv(25.0), None);
     }
 

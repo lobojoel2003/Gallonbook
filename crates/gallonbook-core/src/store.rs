@@ -179,7 +179,8 @@ pub struct EntryFilter {
 }
 
 fn parse_date(s: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|e| Error::Invalid(format!("bad date {s}: {e}")))
+    NaiveDate::parse_from_str(s, "%Y-%m-%d")
+        .map_err(|e| Error::Invalid(format!("bad date {s}: {e}")))
 }
 
 fn parse_class(s: &str) -> Result<TaxClass> {
@@ -190,10 +191,10 @@ impl Book {
     /// Open (or create) a book at `path`.
     pub fn open(path: impl AsRef<Path>) -> Result<Book> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent)?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
         }
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -211,7 +212,11 @@ impl Book {
     fn init(conn: Connection, path: Option<PathBuf>) -> Result<Book> {
         conn.execute_batch(SCHEMA)?;
         let version: Option<String> = conn
-            .query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM meta WHERE key='schema_version'",
+                [],
+                |r| r.get(0),
+            )
             .optional()?;
         match version.as_deref().map(str::parse::<i64>) {
             None => {
@@ -228,7 +233,9 @@ impl Book {
             _ => {}
         }
         let device: Option<String> = conn
-            .query_row("SELECT value FROM meta WHERE key='device_id'", [], |r| r.get(0))
+            .query_row("SELECT value FROM meta WHERE key='device_id'", [], |r| {
+                r.get(0)
+            })
             .optional()?;
         let device = match device {
             Some(d) => d,
@@ -260,7 +267,9 @@ impl Book {
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
         Ok(self
             .conn
-            .query_row("SELECT value FROM meta WHERE key=?1", params![key], |r| r.get(0))
+            .query_row("SELECT value FROM meta WHERE key=?1", params![key], |r| {
+                r.get(0)
+            })
             .optional()?)
     }
 
@@ -428,7 +437,9 @@ impl Book {
     pub fn vessel(&self, id: &str) -> Result<Vessel> {
         let body: Option<String> = self
             .conn
-            .query_row("SELECT body FROM vessels WHERE id = ?1", params![id], |r| r.get(0))
+            .query_row("SELECT body FROM vessels WHERE id = ?1", params![id], |r| {
+                r.get(0)
+            })
             .optional()?;
         match body {
             Some(b) => Ok(serde_json::from_str(&b)?),
@@ -447,13 +458,16 @@ impl Book {
     }
 
     pub fn block_map(&self) -> Result<HashMap<Id, Block>> {
-        Ok(self.blocks()?.into_iter().map(|b| (b.id.clone(), b)).collect())
+        Ok(self
+            .blocks()?
+            .into_iter()
+            .map(|b| (b.id.clone(), b))
+            .collect())
     }
 
     pub fn entries(&self, f: &EntryFilter) -> Result<Vec<EntryRow>> {
-        let mut sql = String::from(
-            "SELECT body, hlc, voided, void_reason FROM entries e WHERE 1=1",
-        );
+        let mut sql =
+            String::from("SELECT body, hlc, voided, void_reason FROM entries e WHERE 1=1");
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
         if !f.include_voided {
             sql.push_str(" AND voided = 0");
@@ -811,7 +825,9 @@ impl Book {
     pub fn first_entry_date(&self) -> Result<Option<NaiveDate>> {
         let d: Option<String> = self
             .conn
-            .query_row("SELECT MIN(date) FROM entries WHERE voided = 0", [], |r| r.get(0))
+            .query_row("SELECT MIN(date) FROM entries WHERE voided = 0", [], |r| {
+                r.get(0)
+            })
             .optional()?
             .flatten();
         d.map(|d| parse_date(&d)).transpose()
@@ -947,10 +963,24 @@ pub(crate) fn apply(tx: &Transaction<'_>, e: &Event) -> Result<()> {
             )?;
         }
         EventBody::VesselUpserted(v) => {
-            upsert_lww(tx, "vessels", &v.id, &v.code, &serde_json::to_string(v)?, &e.hlc)?;
+            upsert_lww(
+                tx,
+                "vessels",
+                &v.id,
+                &v.code,
+                &serde_json::to_string(v)?,
+                &e.hlc,
+            )?;
         }
         EventBody::BlockUpserted(b) => {
-            upsert_lww(tx, "blocks", &b.id, &b.code, &serde_json::to_string(b)?, &e.hlc)?;
+            upsert_lww(
+                tx,
+                "blocks",
+                &b.id,
+                &b.code,
+                &serde_json::to_string(b)?,
+                &e.hlc,
+            )?;
         }
         EventBody::EntryRecorded(entry) => {
             let n = tx.execute(
@@ -1038,9 +1068,18 @@ pub(crate) fn apply(tx: &Transaction<'_>, e: &Event) -> Result<()> {
                 params![entry_id, reason],
             )?;
             if n > 0 {
-                tx.execute("DELETE FROM postings WHERE entry_id = ?1", params![entry_id])?;
-                tx.execute("DELETE FROM lot_inputs WHERE entry_id = ?1", params![entry_id])?;
-                tx.execute("DELETE FROM lots WHERE created_entry = ?1", params![entry_id])?;
+                tx.execute(
+                    "DELETE FROM postings WHERE entry_id = ?1",
+                    params![entry_id],
+                )?;
+                tx.execute(
+                    "DELETE FROM lot_inputs WHERE entry_id = ?1",
+                    params![entry_id],
+                )?;
+                tx.execute(
+                    "DELETE FROM lots WHERE created_entry = ?1",
+                    params![entry_id],
+                )?;
             }
         }
         EventBody::ReportFiled(f) => {
@@ -1112,12 +1151,16 @@ mod tests {
         let path = dir.path().join("book.gallonbook");
         let (device, hlc) = {
             let mut b = Book::open(&path).unwrap();
-            let e = b.append(EventBody::WineryUpdated(Winery::default())).unwrap();
+            let e = b
+                .append(EventBody::WineryUpdated(Winery::default()))
+                .unwrap();
             (b.device_id().to_string(), e.hlc)
         };
         let mut b = Book::open(&path).unwrap();
         assert_eq!(b.device_id(), device);
-        let e2 = b.append(EventBody::WineryUpdated(Winery::default())).unwrap();
+        let e2 = b
+            .append(EventBody::WineryUpdated(Winery::default()))
+            .unwrap();
         assert!(e2.hlc > hlc);
     }
 }

@@ -29,5 +29,8 @@ pub fn get() -> BuildInfo {
 /// `0.1.0 (build 42, 1a2b3c4d5e6f, 2026-12-10)`
 pub fn long_version() -> String {
     let b = get();
-    format!("{} (build {}, {}, {})", b.version, b.build, b.commit, b.date)
+    format!(
+        "{} (build {}, {}, {})",
+        b.version, b.build, b.commit, b.date
+    )
 }

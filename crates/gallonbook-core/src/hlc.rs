@@ -83,11 +83,11 @@ impl HlcClock {
 
     /// Merge a stamp received from another device.
     pub fn observe(&mut self, remote: &str) {
-        if let Some(r) = Stamp::parse(remote) {
-            if r.ms > self.last_ms || (r.ms == self.last_ms && r.counter > self.counter) {
-                self.last_ms = r.ms;
-                self.counter = r.counter;
-            }
+        if let Some(r) = Stamp::parse(remote)
+            && (r.ms > self.last_ms || (r.ms == self.last_ms && r.counter > self.counter))
+        {
+            self.last_ms = r.ms;
+            self.counter = r.counter;
         }
     }
 

@@ -199,11 +199,17 @@ struct Content {
 
 impl Book {
     fn vessel_label(&self, id: &str) -> String {
-        self.vessel(id).map(|v| v.code).unwrap_or_else(|_| id.to_string())
+        self.vessel(id)
+            .map(|v| v.code)
+            .unwrap_or_else(|_| id.to_string())
     }
 
     /// Balances in one vessel as of the end of `date`.
-    pub fn vessel_contents(&self, vessel_id: &str, date: Option<NaiveDate>) -> Result<Vec<Balance>> {
+    pub fn vessel_contents(
+        &self,
+        vessel_id: &str,
+        date: Option<NaiveDate>,
+    ) -> Result<Vec<Balance>> {
         Ok(self
             .balances(date)?
             .into_iter()
@@ -239,8 +245,12 @@ impl Book {
 
     fn require_content(&self, vessel_id: &str, date: NaiveDate) -> Result<Content> {
         self.vessel(vessel_id)?;
-        self.single_content(vessel_id, date)?
-            .ok_or_else(|| Error::Invalid(format!("{} is empty on {date}", self.vessel_label(vessel_id))))
+        self.single_content(vessel_id, date)?.ok_or_else(|| {
+            Error::Invalid(format!(
+                "{} is empty on {date}",
+                self.vessel_label(vessel_id)
+            ))
+        })
     }
 
     fn check_withdraw(
@@ -251,7 +261,11 @@ impl Book {
         date: NaiveDate,
         gallons: Gallons,
     ) -> Result<()> {
-        let account = if vessel_id.is_some() { "bulk" } else { "bottled" };
+        let account = if vessel_id.is_some() {
+            "bulk"
+        } else {
+            "bottled"
+        };
         let available = self.available(account, vessel_id, lot_id, class, date)?;
         if gallons > available {
             let what = match vessel_id {
@@ -401,7 +415,14 @@ impl Book {
                 if self.single_content(&vessel_id, common.date)?.is_some() {
                     return invalid(format!("{} is not empty", self.vessel_label(&vessel_id)));
                 }
-                self.check_destination(&vessel_id, &lot_id, TaxClass::Juice, common.date, gallons, warnings)?;
+                self.check_destination(
+                    &vessel_id,
+                    &lot_id,
+                    TaxClass::Juice,
+                    common.date,
+                    gallons,
+                    warnings,
+                )?;
                 // Credit juice to blocks pro rata by weight; the last block
                 // absorbs rounding so shares sum exactly.
                 let mut shares = Vec::new();
@@ -478,16 +499,24 @@ impl Book {
                     })?,
                     (None, None) => return invalid("enter the alcohol content or a tax class"),
                 };
-                if let (Some(a), true) = (abv, class == TaxClass::NotOver16) {
-                    if a > 16.0 {
-                        warnings.push(format!("{a}% alcohol is above 16% for class (a)"));
-                    }
+                if let (Some(a), true) = (abv, class == TaxClass::NotOver16)
+                    && a > 16.0
+                {
+                    warnings.push(format!("{a}% alcohol is above 16% for class (a)"));
                 }
                 let juice = self
-                    .available("bulk", Some(&vessel_id), &c.lot_id, TaxClass::Juice, common.date)?
+                    .available(
+                        "bulk",
+                        Some(&vessel_id),
+                        &c.lot_id,
+                        TaxClass::Juice,
+                        common.date,
+                    )?
                     .min(c.gallons);
                 if juice < c.gallons {
-                    return invalid("later entries already move this juice; complete fermentation on the date it happened");
+                    return invalid(
+                        "later entries already move this juice; complete fermentation on the date it happened",
+                    );
                 }
                 if wine_gallons > juice.scale(1.05) {
                     return invalid(format!(
@@ -513,7 +542,15 @@ impl Book {
                 gallons_after,
                 lot_code,
                 class,
-            } => self.blend(common, to_vessel_id, sources, gallons_after, lot_code, class, warnings)?,
+            } => self.blend(
+                common,
+                to_vessel_id,
+                sources,
+                gallons_after,
+                lot_code,
+                class,
+                warnings,
+            )?,
             Intent::Treatment {
                 common,
                 treatment,
@@ -534,7 +571,9 @@ impl Book {
                             class_after,
                             TaxClass::Sparkling | TaxClass::ArtificiallyCarbonated
                         ) {
-                            return invalid("effervescent wine must end as sparkling or artificially carbonated");
+                            return invalid(
+                                "effervescent wine must end as sparkling or artificially carbonated",
+                            );
                         }
                         if !c.class.is_wine() {
                             return invalid("only wine can be made effervescent");
@@ -548,7 +587,9 @@ impl Book {
                     TreatmentKind::Amelioration => {}
                 }
                 if c.class.is_wine() != class_after.is_wine() {
-                    return invalid("a treatment cannot turn juice into wine; use Fermentation complete");
+                    return invalid(
+                        "a treatment cannot turn juice into wine; use Fermentation complete",
+                    );
                 }
                 let vessel = self.vessel(&vessel_id)?;
                 if vessel.capacity.is_positive() && gallons_after > vessel.capacity.scale(1.02) {
@@ -621,7 +662,8 @@ impl Book {
                 let (holding, class, amount) = match (vessel_id, lot_id) {
                     (Some(v), _) => {
                         let c = self.require_content(&v, common.date)?;
-                        let amount = gallons.ok_or_else(|| Error::Invalid("enter gallons".into()))?;
+                        let amount =
+                            gallons.ok_or_else(|| Error::Invalid("enter gallons".into()))?;
                         (
                             Holding::Bulk {
                                 vessel_id: v,
@@ -653,7 +695,11 @@ impl Book {
                     warnings.push(format!(
                         "{} is not a standard line for {} wine; it will be reported as a write-in",
                         reason.label(),
-                        if holding.is_bottled() { "bottled" } else { "bulk" }
+                        if holding.is_bottled() {
+                            "bottled"
+                        } else {
+                            "bulk"
+                        }
                     ));
                 }
                 let vessel = match &holding {
@@ -692,7 +738,8 @@ impl Book {
                     }
                     None => {
                         let code = self.check_new_lot_code(lot_code.as_deref().unwrap_or(""))?;
-                        let class = class.ok_or_else(|| Error::Invalid("pick a tax class".into()))?;
+                        let class =
+                            class.ok_or_else(|| Error::Invalid("pick a tax class".into()))?;
                         (true, new_id(), code, class, bottle_ml)
                     }
                 };
@@ -757,7 +804,14 @@ impl Book {
                 let class = self.lot_class(&lot_id)?;
                 let gallons = Gallons::from_bottles(bottles, ml);
                 self.check_withdraw(None, &lot_id, class, common.date, gallons)?;
-                self.check_destination(&to_vessel_id, &lot_id, class, common.date, gallons, warnings)?;
+                self.check_destination(
+                    &to_vessel_id,
+                    &lot_id,
+                    class,
+                    common.date,
+                    gallons,
+                    warnings,
+                )?;
                 (
                     common,
                     Op::Dump {
@@ -851,9 +905,22 @@ impl Book {
                     (Section::A, Some(v), _) => {
                         let c = self.require_content(&v, common.date)?;
                         if !increase {
-                            self.check_withdraw(Some(&v), &c.lot_id, c.class, common.date, gallons)?;
+                            self.check_withdraw(
+                                Some(&v),
+                                &c.lot_id,
+                                c.class,
+                                common.date,
+                                gallons,
+                            )?;
                         } else {
-                            self.check_destination(&v, &c.lot_id, c.class, common.date, gallons, warnings)?;
+                            self.check_destination(
+                                &v,
+                                &c.lot_id,
+                                c.class,
+                                common.date,
+                                gallons,
+                                warnings,
+                            )?;
                         }
                         (
                             Holding::Bulk {
@@ -878,7 +945,10 @@ impl Book {
                     (Section::B, _, None) => return invalid("pick a bottled lot"),
                 };
                 if !class.is_wine() {
-                    warnings.push("juice is not reported on Part I; this write-in only adjusts the tank".into());
+                    warnings.push(
+                        "juice is not reported on Part I; this write-in only adjusts the tank"
+                            .into(),
+                    );
                 }
                 (
                     common,
@@ -924,7 +994,14 @@ impl Book {
             if d.gallons.is_negative() || d.gallons.is_zero() {
                 return invalid("destination volumes must be positive");
             }
-            self.check_destination(&d.vessel_id, &c.lot_id, c.class, common.date, d.gallons, warnings)?;
+            self.check_destination(
+                &d.vessel_id,
+                &c.lot_id,
+                c.class,
+                common.date,
+                d.gallons,
+                warnings,
+            )?;
             arrived += d.gallons;
         }
         if arrived > out.scale(1.02) {
@@ -991,12 +1068,21 @@ impl Book {
         }
 
         let added: Gallons = resolved.iter().map(|s| s.gallons).sum();
-        match lot_code.map(|c| c.trim().to_string()).filter(|c| !c.is_empty()) {
+        match lot_code
+            .map(|c| c.trim().to_string())
+            .filter(|c| !c.is_empty())
+        {
             Some(code) => {
                 let code = self.check_new_lot_code(&code)?;
                 let mut all = resolved;
                 if let Some(e) = existing {
-                    self.check_withdraw(Some(&to_vessel_id), &e.lot_id, e.class, common.date, e.gallons)?;
+                    self.check_withdraw(
+                        Some(&to_vessel_id),
+                        &e.lot_id,
+                        e.class,
+                        common.date,
+                        e.gallons,
+                    )?;
                     all.push(BlendSource {
                         vessel_id: to_vessel_id.clone(),
                         lot_id: e.lot_id,
@@ -1012,7 +1098,9 @@ impl Book {
                         if all.iter().all(|s| s.class == first) {
                             first
                         } else {
-                            return invalid("the sources are in different tax classes; pick the class of the blend");
+                            return invalid(
+                                "the sources are in different tax classes; pick the class of the blend",
+                            );
                         }
                     }
                 };
@@ -1044,10 +1132,12 @@ impl Book {
                         target.code
                     ))
                 })?;
-                if let Some(c) = class {
-                    if c != e.class {
-                        return invalid("topping keeps the destination's tax class; give the blend a new lot code to change it");
-                    }
+                if let Some(c) = class
+                    && c != e.class
+                {
+                    return invalid(
+                        "topping keeps the destination's tax class; give the blend a new lot code to change it",
+                    );
                 }
                 let arrived = gallons_after - e.gallons;
                 if !arrived.is_positive() {
@@ -1061,7 +1151,14 @@ impl Book {
                         "{arrived} gal arrived but only {added} gal left the sources"
                     ));
                 }
-                self.check_destination(&to_vessel_id, &e.lot_id, e.class, common.date, arrived, warnings)?;
+                self.check_destination(
+                    &to_vessel_id,
+                    &e.lot_id,
+                    e.class,
+                    common.date,
+                    arrived,
+                    warnings,
+                )?;
                 let code = self.lot(&e.lot_id)?.code;
                 Ok((
                     common,
@@ -1109,7 +1206,9 @@ impl Book {
                 continue;
             }
             let (account, vessel, lot) = match &p.account {
-                Account::Bulk { vessel_id, lot_id } => ("bulk", Some(vessel_id.as_str()), lot_id.as_str()),
+                Account::Bulk { vessel_id, lot_id } => {
+                    ("bulk", Some(vessel_id.as_str()), lot_id.as_str())
+                }
                 Account::Bottled { lot_id } => ("bottled", None, lot_id.as_str()),
                 Account::Flow { .. } => continue,
             };

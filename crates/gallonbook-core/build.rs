@@ -50,7 +50,10 @@ fn main() {
     println!("cargo:rustc-env=GALLONBOOK_GIT_SHA={sha}");
     println!("cargo:rustc-env=GALLONBOOK_BUILD_NUMBER={build}");
     println!("cargo:rustc-env=GALLONBOOK_CHANNEL={channel}");
-    println!("cargo:rustc-env=GALLONBOOK_BUILD_DATE={}", civil_date(epoch));
+    println!(
+        "cargo:rustc-env=GALLONBOOK_BUILD_DATE={}",
+        civil_date(epoch)
+    );
 }
 
 /// Unix seconds to `YYYY-MM-DD` (UTC), without pulling a date crate into the build script.

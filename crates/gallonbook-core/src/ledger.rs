@@ -135,12 +135,29 @@ impl Flow {
     pub fn section(self) -> Option<Section> {
         use Flow::*;
         match self {
-            AProducedFermentation | AProducedSweetening | AProducedWineSpirits
-            | AProducedBlending | AProducedAmelioration | AReceivedInBond | ADumpedToBulk
-            | AInventoryGains | AWriteInIncrease | ABottled | ARemovedTaxpaid
-            | ATransfersInBond | ADistillingMaterial | AVinegarPlant | AUsedSweetening
-            | AUsedWineSpirits | AUsedBlending | AUsedAmelioration | AUsedEffervescent
-            | AUsedTesting | AWriteInDecrease | ALosses | AInventoryLosses => Some(Section::A),
+            AProducedFermentation
+            | AProducedSweetening
+            | AProducedWineSpirits
+            | AProducedBlending
+            | AProducedAmelioration
+            | AReceivedInBond
+            | ADumpedToBulk
+            | AInventoryGains
+            | AWriteInIncrease
+            | ABottled
+            | ARemovedTaxpaid
+            | ATransfersInBond
+            | ADistillingMaterial
+            | AVinegarPlant
+            | AUsedSweetening
+            | AUsedWineSpirits
+            | AUsedBlending
+            | AUsedAmelioration
+            | AUsedEffervescent
+            | AUsedTesting
+            | AWriteInDecrease
+            | ALosses
+            | AInventoryLosses => Some(Section::A),
             BBottled | BReceivedInBond | BTaxpaidReturned | BWriteInIncrease | BRemovedTaxpaid
             | BTransferredInBond | BDumpedToBulk | BTasting | BExport | BFamilyUse | BTesting
             | BWriteInDecrease | BBreakage | BInventoryShortage => Some(Section::B),
@@ -449,9 +466,7 @@ pub fn postings(entry: &Entry) -> Vec<Posting> {
         } => {
             let (used, produced) = match treatment {
                 TreatmentKind::Sweetening => (Flow::AUsedSweetening, Flow::AProducedSweetening),
-                TreatmentKind::WineSpirits => {
-                    (Flow::AUsedWineSpirits, Flow::AProducedWineSpirits)
-                }
+                TreatmentKind::WineSpirits => (Flow::AUsedWineSpirits, Flow::AProducedWineSpirits),
                 TreatmentKind::Amelioration => {
                     (Flow::AUsedAmelioration, Flow::AProducedAmelioration)
                 }
@@ -796,7 +811,9 @@ mod tests {
                 bottled_gallons: Gallons::from_bottles(1500, 750),
             },
             Op::Removal {
-                holding: Holding::Bottled { lot_id: "BL".into() },
+                holding: Holding::Bottled {
+                    lot_id: "BL".into(),
+                },
                 class: c,
                 reason: RemovalReason::Taxpaid,
                 gallons: g(50),

@@ -178,10 +178,17 @@ pub struct Share {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "leaf", rename_all = "snake_case")]
 pub enum Leaf {
-    Block { block_id: Id, vintage: i32 },
-    External { name: String },
+    Block {
+        block_id: Id,
+        vintage: i32,
+    },
+    External {
+        name: String,
+    },
     /// A lot with no recorded inputs (opening inventory, or a cycle).
-    Lot { lot_id: Id },
+    Lot {
+        lot_id: Id,
+    },
 }
 
 /// Resolve a lot into vineyard blocks and outside sources, weighting every
@@ -245,7 +252,8 @@ fn walk(
                 .or_default() += w;
             }
             LotSource::External { name } => {
-                *acc.entry(Leaf::External { name: name.clone() }).or_default() += w;
+                *acc.entry(Leaf::External { name: name.clone() })
+                    .or_default() += w;
             }
             LotSource::Lot { lot_id: child } => walk(child, w, inputs, stack, acc),
         }
@@ -299,7 +307,10 @@ pub fn label_check(shares: &[Share], blocks: &HashMap<Id, Block>) -> LabelCheck 
 
     for s in shares {
         match &s.leaf {
-            Leaf::Block { block_id, vintage: v } => {
+            Leaf::Block {
+                block_id,
+                vintage: v,
+            } => {
                 *vintage.entry(v.to_string()).or_default() += s.fraction;
                 match blocks.get(block_id) {
                     Some(b) => {
@@ -350,15 +361,35 @@ pub fn label_check(shares: &[Share], blocks: &HashMap<Id, Block>) -> LabelCheck 
     let mut uses_ava = false;
     let appellation = if let Some((name, pct)) = by_ava.first().filter(|(_, p)| *p + 1e-9 >= 85.0) {
         uses_ava = true;
-        Some((name.clone(), *pct, 85.0, "27 CFR 4.25: at least 85% from the named AVA"))
+        Some((
+            name.clone(),
+            *pct,
+            85.0,
+            "27 CFR 4.25: at least 85% from the named AVA",
+        ))
     } else if let Some((name, pct)) = by_county.first().filter(|(_, p)| *p + 1e-9 >= 75.0) {
-        Some((name.clone(), *pct, 75.0, "27 CFR 4.25: at least 75% from the named county"))
+        Some((
+            name.clone(),
+            *pct,
+            75.0,
+            "27 CFR 4.25: at least 75% from the named county",
+        ))
     } else if let Some((name, pct)) = by_state.first() {
-        Some((name.clone(), *pct, 75.0, "27 CFR 4.25: at least 75% from the named state"))
+        Some((
+            name.clone(),
+            *pct,
+            75.0,
+            "27 CFR 4.25: at least 75% from the named state",
+        ))
     } else {
-        by_ava
-            .first()
-            .map(|(n, p)| (n.clone(), *p, 85.0, "27 CFR 4.25: at least 85% from the named AVA"))
+        by_ava.first().map(|(n, p)| {
+            (
+                n.clone(),
+                *p,
+                85.0,
+                "27 CFR 4.25: at least 85% from the named AVA",
+            )
+        })
     };
     if let Some((name, pct, req, basis)) = appellation {
         rules.push(LabelRule {
@@ -388,7 +419,11 @@ pub fn label_check(shares: &[Share], blocks: &HashMap<Id, Block>) -> LabelCheck 
 
     let mut by_appellation = by_ava;
     if by_appellation.is_empty() {
-        by_appellation = if by_county.is_empty() { by_state } else { by_county };
+        by_appellation = if by_county.is_empty() {
+            by_state
+        } else {
+            by_county
+        };
     }
 
     LabelCheck {
@@ -439,9 +474,15 @@ mod tests {
     #[test]
     fn blend_traces_to_blocks() {
         let mut inputs = HashMap::new();
-        inputs.insert("cab".to_string(), vec![input_block("b1", 2025, 800), input_block("b2", 2025, 200)]);
+        inputs.insert(
+            "cab".to_string(),
+            vec![input_block("b1", 2025, 800), input_block("b2", 2025, 200)],
+        );
         inputs.insert("mer".to_string(), vec![input_block("b3", 2025, 500)]);
-        inputs.insert("blend".to_string(), vec![input_lot("cab", 900), input_lot("mer", 100)]);
+        inputs.insert(
+            "blend".to_string(),
+            vec![input_lot("cab", 900), input_lot("mer", 100)],
+        );
         inputs.insert("bottled".to_string(), vec![input_lot("blend", 950)]);
         let comp = composition("bottled", &inputs);
         let get = |id: &str| {
@@ -455,14 +496,24 @@ mod tests {
         assert!((get("b3") - 0.10).abs() < 1e-9);
 
         let mut blocks = HashMap::new();
-        blocks.insert("b1".to_string(), block("b1", "Cabernet Sauvignon", "Alexander Valley"));
-        blocks.insert("b2".to_string(), block("b2", "Cabernet Sauvignon", "Alexander Valley"));
+        blocks.insert(
+            "b1".to_string(),
+            block("b1", "Cabernet Sauvignon", "Alexander Valley"),
+        );
+        blocks.insert(
+            "b2".to_string(),
+            block("b2", "Cabernet Sauvignon", "Alexander Valley"),
+        );
         blocks.insert("b3".to_string(), block("b3", "Merlot", "Dry Creek Valley"));
         let check = label_check(&comp, &blocks);
         let varietal = check.rules.iter().find(|r| r.rule == "varietal").unwrap();
         assert_eq!(varietal.statement, "Cabernet Sauvignon");
         assert!(varietal.pass);
-        let app = check.rules.iter().find(|r| r.rule == "appellation").unwrap();
+        let app = check
+            .rules
+            .iter()
+            .find(|r| r.rule == "appellation")
+            .unwrap();
         // 90% Alexander Valley clears the 85% AVA rule.
         assert_eq!(app.statement, "Alexander Valley");
         assert!(app.pass);
@@ -474,13 +525,26 @@ mod tests {
     #[test]
     fn falls_back_to_county_when_ava_short() {
         let mut inputs = HashMap::new();
-        inputs.insert("l".to_string(), vec![input_block("b1", 2025, 80), input_block("b3", 2024, 20)]);
+        inputs.insert(
+            "l".to_string(),
+            vec![input_block("b1", 2025, 80), input_block("b3", 2024, 20)],
+        );
         let comp = composition("l", &inputs);
         let mut blocks = HashMap::new();
-        blocks.insert("b1".to_string(), block("b1", "Zinfandel", "Dry Creek Valley"));
-        blocks.insert("b3".to_string(), block("b3", "Petite Sirah", "Russian River Valley"));
+        blocks.insert(
+            "b1".to_string(),
+            block("b1", "Zinfandel", "Dry Creek Valley"),
+        );
+        blocks.insert(
+            "b3".to_string(),
+            block("b3", "Petite Sirah", "Russian River Valley"),
+        );
         let check = label_check(&comp, &blocks);
-        let app = check.rules.iter().find(|r| r.rule == "appellation").unwrap();
+        let app = check
+            .rules
+            .iter()
+            .find(|r| r.rule == "appellation")
+            .unwrap();
         assert_eq!(app.statement, "Sonoma County, California");
         let vint = check.rules.iter().find(|r| r.rule == "vintage").unwrap();
         assert_eq!(vint.required, 85.0);
@@ -490,7 +554,10 @@ mod tests {
     #[test]
     fn cycles_do_not_hang() {
         let mut inputs = HashMap::new();
-        inputs.insert("a".to_string(), vec![input_lot("b", 10), input_block("x", 2025, 90)]);
+        inputs.insert(
+            "a".to_string(),
+            vec![input_lot("b", 10), input_block("x", 2025, 90)],
+        );
         inputs.insert("b".to_string(), vec![input_lot("a", 10)]);
         let comp = composition("a", &inputs);
         let total: f64 = comp.iter().map(|s| s.fraction).sum();

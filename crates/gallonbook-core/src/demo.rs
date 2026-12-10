@@ -53,7 +53,15 @@ impl<'a> Demo<'a> {
         Ok(())
     }
 
-    fn crush(&mut self, date: String, vessel: &str, gallons: f64, code: &str, blocks: &[(&str, f64)], vintage: i32) -> Result<()> {
+    fn crush(
+        &mut self,
+        date: String,
+        vessel: &str,
+        gallons: f64,
+        code: &str,
+        blocks: &[(&str, f64)],
+        vintage: i32,
+    ) -> Result<()> {
         let blocks: Vec<Value> = blocks
             .iter()
             .map(|(b, t)| json!({"block_id": self.blocks[*b], "tons": t}))
@@ -71,7 +79,15 @@ impl<'a> Demo<'a> {
         }))
     }
 
-    fn transfer(&mut self, kind: &str, date: String, from: &str, out: Option<f64>, to: &[(&str, f64)], note: &str) -> Result<()> {
+    fn transfer(
+        &mut self,
+        kind: &str,
+        date: String,
+        from: &str,
+        out: Option<f64>,
+        to: &[(&str, f64)],
+        note: &str,
+    ) -> Result<()> {
         let to: Vec<Value> = to
             .iter()
             .map(|(v, g)| json!({"vessel_id": self.v(v), "gallons": g}))
@@ -136,7 +152,13 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
     })?;
 
     let mut vessels = HashMap::new();
-    let mut add_vessel = |book: &mut Book, code: &str, kind: VesselKind, cap: i64, name: &str, loc: &str| -> Result<()> {
+    let mut add_vessel = |book: &mut Book,
+                          code: &str,
+                          kind: VesselKind,
+                          cap: i64,
+                          name: &str,
+                          loc: &str|
+     -> Result<()> {
         let v = book.save_vessel(Vessel {
             id: String::new(),
             code: code.into(),
@@ -150,7 +172,14 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
         Ok(())
     };
     for (code, cap) in [("F1", 2000), ("F2", 1200), ("F3", 1200), ("F4", 1200)] {
-        add_vessel(book, code, VesselKind::Fermenter, cap, "Open-top fermenter", "Crush pad")?;
+        add_vessel(
+            book,
+            code,
+            VesselKind::Fermenter,
+            cap,
+            "Open-top fermenter",
+            "Crush pad",
+        )?;
     }
     for (code, cap, name) in [
         ("T1", 2500, "Jacketed stainless"),
@@ -165,19 +194,75 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
         add_vessel(book, code, VesselKind::Tank, cap, name, "Cellar")?;
     }
     for i in 1..=12 {
-        add_vessel(book, &format!("B-{i:02}"), VesselKind::Barrel, 60, "French oak, 225 L", "Barrel room")?;
+        add_vessel(
+            book,
+            &format!("B-{i:02}"),
+            VesselKind::Barrel,
+            60,
+            "French oak, 225 L",
+            "Barrel room",
+        )?;
     }
-    add_vessel(book, "TT-1", VesselKind::Tote, 275, "Utility tote", "Cellar")?;
+    add_vessel(
+        book,
+        "TT-1",
+        VesselKind::Tote,
+        275,
+        "Utility tote",
+        "Cellar",
+    )?;
 
     let mut blocks = HashMap::new();
     for (code, vineyard, variety, ava, acres, grower) in [
-        ("HR-1", "Hawk Ridge", "Cabernet Sauvignon", "Alexander Valley", 4.2, ""),
-        ("HR-2", "Hawk Ridge", "Cabernet Sauvignon", "Alexander Valley", 1.6, ""),
+        (
+            "HR-1",
+            "Hawk Ridge",
+            "Cabernet Sauvignon",
+            "Alexander Valley",
+            4.2,
+            "",
+        ),
+        (
+            "HR-2",
+            "Hawk Ridge",
+            "Cabernet Sauvignon",
+            "Alexander Valley",
+            1.6,
+            "",
+        ),
         ("HR-3", "Hawk Ridge", "Merlot", "Alexander Valley", 2.1, ""),
-        ("DC-1", "Dry Creek Bench", "Zinfandel", "Dry Creek Valley", 3.4, ""),
-        ("RR-1", "Laguna Flat", "Chardonnay", "Russian River Valley", 5.0, ""),
-        ("RR-2", "Laguna Flat", "Pinot Noir", "Russian River Valley", 2.8, ""),
-        ("PS-1", "Oakley Farm", "Petite Sirah", "Dry Creek Valley", 1.5, "Oakley Farm (grower, fictional)"),
+        (
+            "DC-1",
+            "Dry Creek Bench",
+            "Zinfandel",
+            "Dry Creek Valley",
+            3.4,
+            "",
+        ),
+        (
+            "RR-1",
+            "Laguna Flat",
+            "Chardonnay",
+            "Russian River Valley",
+            5.0,
+            "",
+        ),
+        (
+            "RR-2",
+            "Laguna Flat",
+            "Pinot Noir",
+            "Russian River Valley",
+            2.8,
+            "",
+        ),
+        (
+            "PS-1",
+            "Oakley Farm",
+            "Petite Sirah",
+            "Dry Creek Valley",
+            1.5,
+            "Oakley Farm (grower, fictional)",
+        ),
     ] {
         let b = book.save_block(Block {
             id: String::new(),
@@ -204,13 +289,55 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
     let p = -1; // offset for the first harvest year
 
     // ---- Harvest of the previous year -----------------------------------
-    d.crush(d.d(p, 9, 8), "T1", 1920.0, &format!("{}CH", y1 % 100), &[("RR-1", 12.0)], y1)?;
-    d.crush(d.d(p, 9, 22), "F4", 830.0, &format!("{}PN", y1 % 100), &[("RR-2", 5.0)], y1)?;
-    d.crush(d.d(p, 9, 29), "F3", 1020.0, &format!("{}ZI", y1 % 100), &[("DC-1", 6.2)], y1)?;
-    d.crush(d.d(p, 10, 3), "F1", 1650.0, &format!("{}CS", y1 % 100), &[("HR-1", 7.5), ("HR-2", 2.5)], y1)?;
-    d.crush(d.d(p, 10, 6), "F2", 660.0, &format!("{}ME", y1 % 100), &[("HR-3", 4.0)], y1)?;
+    d.crush(
+        d.d(p, 9, 8),
+        "T1",
+        1920.0,
+        &format!("{}CH", y1 % 100),
+        &[("RR-1", 12.0)],
+        y1,
+    )?;
+    d.crush(
+        d.d(p, 9, 22),
+        "F4",
+        830.0,
+        &format!("{}PN", y1 % 100),
+        &[("RR-2", 5.0)],
+        y1,
+    )?;
+    d.crush(
+        d.d(p, 9, 29),
+        "F3",
+        1020.0,
+        &format!("{}ZI", y1 % 100),
+        &[("DC-1", 6.2)],
+        y1,
+    )?;
+    d.crush(
+        d.d(p, 10, 3),
+        "F1",
+        1650.0,
+        &format!("{}CS", y1 % 100),
+        &[("HR-1", 7.5), ("HR-2", 2.5)],
+        y1,
+    )?;
+    d.crush(
+        d.d(p, 10, 6),
+        "F2",
+        660.0,
+        &format!("{}ME", y1 % 100),
+        &[("HR-3", 4.0)],
+        y1,
+    )?;
     d.ferment(d.d(p, 10, 10), "F4", 800.0, 13.4)?;
-    d.transfer("press", d.d(p, 10, 12), "F4", None, &[("T6", 768.0)], "Basket press")?;
+    d.transfer(
+        "press",
+        d.d(p, 10, 12),
+        "F4",
+        None,
+        &[("T6", 768.0)],
+        "Basket press",
+    )?;
     d.ferment(d.d(p, 10, 14), "F3", 985.0, 15.6)?;
     d.transfer("press", d.d(p, 10, 16), "F3", None, &[("T5", 945.0)], "")?;
     d.ferment(d.d(p, 10, 20), "T1", 1880.0, 13.1)?;
@@ -218,10 +345,24 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
     d.transfer("press", d.d(p, 10, 26), "F1", None, &[("T2", 1532.0)], "")?;
     d.ferment(d.d(p, 10, 27), "F2", 640.0, 14.1)?;
     d.transfer("press", d.d(p, 10, 28), "F2", None, &[("T4", 612.0)], "")?;
-    d.transfer("rack", d.d(p, 11, 15), "T1", None, &[("T7", 1852.0)], "Off gross lees")?;
+    d.transfer(
+        "rack",
+        d.d(p, 11, 15),
+        "T1",
+        None,
+        &[("T7", 1852.0)],
+        "Off gross lees",
+    )?;
     let barrels: Vec<(String, f64)> = (1..=12).map(|i| (format!("B-{i:02}"), 59.0)).collect();
     let refs: Vec<(&str, f64)> = barrels.iter().map(|(c, g)| (c.as_str(), *g)).collect();
-    d.transfer("rack", d.d(p, 12, 1), "T2", Some(712.0), &refs, "Barrel down for élevage")?;
+    d.transfer(
+        "rack",
+        d.d(p, 12, 1),
+        "T2",
+        Some(712.0),
+        &refs,
+        "Barrel down for élevage",
+    )?;
     d.gauge(d.d(p, 12, 15), "T6", 765.0, false)?;
 
     // The previous year's annual report was filed in January.
@@ -262,7 +403,14 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
         "note": "Reserve Cabernet blend, 91% Cab / 9% Merlot"
     }))?;
     d.bottle(d.d(0, 5, 12), "T6", 3780, &format!("{}PN-B", y1 % 100))?;
-    d.transfer("rack", d.d(0, 5, 20), "T5", Some(121.0), &[("T8", 120.0)], "Port program")?;
+    d.transfer(
+        "rack",
+        d.d(0, 5, 20),
+        "T5",
+        Some(121.0),
+        &[("T8", 120.0)],
+        "Port program",
+    )?;
     let t8 = d.v("T8");
     d.rec(json!({
         "kind": "treatment", "date": d.d(0, 5, 21), "treatment": "wine_spirits",
@@ -283,7 +431,17 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
     let pnb = format!("{}PN-B", y1 % 100);
     let zib = format!("{zi}-B");
     let cabb = format!("{cab_blend}-B");
-    for (m, bottles) in [(3, 900), (4, 840), (5, 960), (6, 1200), (7, 1320), (8, 1080), (9, 840), (10, 720), (11, 600)] {
+    for (m, bottles) in [
+        (3, 900),
+        (4, 840),
+        (5, 960),
+        (6, 1200),
+        (7, 1320),
+        (8, 1080),
+        (9, 840),
+        (10, 720),
+        (11, 600),
+    ] {
         d.sell(d.d(0, m, 15), &chb, bottles, "taxpaid")?;
     }
     for (m, bottles) in [(6, 600), (7, 540), (8, 720), (9, 480), (10, 660), (11, 300)] {
@@ -317,11 +475,46 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
 
     // ---- Current harvest ----------------------------------------------------
     let y = year % 100;
-    d.crush(d.d(0, 9, 9), "T1", 1790.0, &format!("{y}CH"), &[("RR-1", 11.2)], year)?;
-    d.crush(d.d(0, 9, 24), "F4", 890.0, &format!("{y}PN"), &[("RR-2", 5.4)], year)?;
-    d.crush(d.d(0, 10, 2), "F1", 1660.0, &format!("{y}CS"), &[("HR-1", 8.0), ("HR-2", 2.0)], year)?;
-    d.crush(d.d(0, 10, 8), "F2", 580.0, &format!("{y}PS"), &[("PS-1", 3.5)], year)?;
-    d.crush(d.d(0, 10, 12), "F3", 990.0, &format!("{y}ZI"), &[("DC-1", 6.0)], year)?;
+    d.crush(
+        d.d(0, 9, 9),
+        "T1",
+        1790.0,
+        &format!("{y}CH"),
+        &[("RR-1", 11.2)],
+        year,
+    )?;
+    d.crush(
+        d.d(0, 9, 24),
+        "F4",
+        890.0,
+        &format!("{y}PN"),
+        &[("RR-2", 5.4)],
+        year,
+    )?;
+    d.crush(
+        d.d(0, 10, 2),
+        "F1",
+        1660.0,
+        &format!("{y}CS"),
+        &[("HR-1", 8.0), ("HR-2", 2.0)],
+        year,
+    )?;
+    d.crush(
+        d.d(0, 10, 8),
+        "F2",
+        580.0,
+        &format!("{y}PS"),
+        &[("PS-1", 3.5)],
+        year,
+    )?;
+    d.crush(
+        d.d(0, 10, 12),
+        "F3",
+        990.0,
+        &format!("{y}ZI"),
+        &[("DC-1", 6.0)],
+        year,
+    )?;
     d.ferment(d.d(0, 10, 18), "T1", 1755.0, 13.2)?;
     d.ferment(d.d(0, 10, 20), "F4", 868.0, 13.6)?;
     d.transfer("press", d.d(0, 10, 21), "F4", None, &[("T6", 840.0)], "")?;
@@ -334,7 +527,14 @@ pub fn seed_for(book: &mut Book, year: i32) -> Result<i32> {
         "kind": "removal", "date": d.d(0, 11, 10), "vessel_id": t6, "reason": "testing",
         "gallons": 2, "author": "JS", "note": "Lab panel"
     }))?;
-    d.transfer("rack", d.d(0, 11, 16), "T1", None, &[("T7", 1731.0)], "Off lees")?;
+    d.transfer(
+        "rack",
+        d.d(0, 11, 16),
+        "T1",
+        None,
+        &[("T7", 1731.0)],
+        "Off lees",
+    )?;
     d.gauge(d.d(0, 12, 1), "T2", 1541.0, false)?;
     d.rec(json!({
         "kind": "removal", "date": d.d(0, 12, 3), "vessel_id": t3, "reason": "taxpaid",
@@ -381,11 +581,16 @@ mod tests {
     #[test]
     fn demo_current_year_lines() {
         let (book, year) = demo();
-        let r = book.report(&Period::parse(&year.to_string()).unwrap()).unwrap();
+        let r = book
+            .report(&Period::parse(&year.to_string()).unwrap())
+            .unwrap();
         let a = |n: u8| r.line("A", n).unwrap().values;
         let b = |n: u8| r.line("B", n).unwrap().values;
         // Opening carried from the filed prior-year report.
-        assert_eq!(r.opening_from_filing.as_deref(), Some((year - 1).to_string().as_str()));
+        assert_eq!(
+            r.opening_from_filing.as_deref(),
+            Some((year - 1).to_string().as_str())
+        );
         // Fortification moved wine from column (a) to (b).
         assert_eq!(a(19)[0], 120);
         assert_eq!(a(4)[1], 141);
@@ -424,9 +629,21 @@ mod tests {
     #[test]
     fn rebuild_is_deterministic() {
         let (mut book, year) = demo();
-        let before = serde_json::to_string(&book.report(&Period::parse(&year.to_string()).unwrap()).unwrap().snapshot()).unwrap();
+        let before = serde_json::to_string(
+            &book
+                .report(&Period::parse(&year.to_string()).unwrap())
+                .unwrap()
+                .snapshot(),
+        )
+        .unwrap();
         book.rebuild().unwrap();
-        let after = serde_json::to_string(&book.report(&Period::parse(&year.to_string()).unwrap()).unwrap().snapshot()).unwrap();
+        let after = serde_json::to_string(
+            &book
+                .report(&Period::parse(&year.to_string()).unwrap())
+                .unwrap()
+                .snapshot(),
+        )
+        .unwrap();
         assert_eq!(before, after);
     }
 }

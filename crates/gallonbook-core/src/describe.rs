@@ -13,7 +13,11 @@ fn code<'a>(map: &'a HashMap<String, String>, id: &'a str) -> &'a str {
     map.get(id).map(String::as_str).unwrap_or("?")
 }
 
-fn holding(h: &Holding, vessels: &HashMap<String, String>, lots: &HashMap<String, String>) -> String {
+fn holding(
+    h: &Holding,
+    vessels: &HashMap<String, String>,
+    lots: &HashMap<String, String>,
+) -> String {
     match h {
         Holding::Bulk { vessel_id, lot_id } => {
             format!("{} (lot {})", code(vessels, vessel_id), code(lots, lot_id))
@@ -43,12 +47,15 @@ pub fn describe(
             )
         }
         Op::Press(t) | Op::Rack(t) => {
-            let verb = if matches!(e.op, Op::Press(_)) { "Pressed" } else { "Racked" };
-            let dests: Vec<String> = t
-                .to
-                .iter()
-                .map(|d| format!("{} {} gal", code(vessels, &d.vessel_id), g(d.gallons)))
-                .collect();
+            let verb = if matches!(e.op, Op::Press(_)) {
+                "Pressed"
+            } else {
+                "Racked"
+            };
+            let dests: Vec<String> =
+                t.to.iter()
+                    .map(|d| format!("{} {} gal", code(vessels, &d.vessel_id), g(d.gallons)))
+                    .collect();
             format!(
                 "{verb} lot {} from {} ({} gal out) → {}",
                 code(lots, &t.lot_id),
@@ -144,7 +151,9 @@ pub fn describe(
         } => format!(
             "{}: {}{} gal from {}",
             reason.label(),
-            bottles.map(|b| format!("{} bottles, ", Gallons(b * 1000).short())).unwrap_or_default(),
+            bottles
+                .map(|b| format!("{} bottles, ", Gallons(b * 1000).short()))
+                .unwrap_or_default(),
             g(*gallons),
             holding(h, vessels, lots)
         ),
@@ -193,7 +202,11 @@ pub fn describe(
             let diff = *measured_gallons - *book_gallons;
             format!(
                 "{} {}: book {} gal, measured {} gal ({}{})",
-                if *inventory { "Physical inventory of" } else { "Gauged" },
+                if *inventory {
+                    "Physical inventory of"
+                } else {
+                    "Gauged"
+                },
                 code(vessels, vessel_id),
                 g(*book_gallons),
                 g(*measured_gallons),

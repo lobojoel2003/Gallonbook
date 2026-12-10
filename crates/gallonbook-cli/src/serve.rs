@@ -39,7 +39,9 @@ pub fn router(book: Book, token: Option<String>, ui: Option<PathBuf>) -> Router 
         .route("/api/call/{method}", post(call))
         .route("/api/report.pdf", get(report_pdf))
         .fallback(get(static_file))
-        .layer(tower_http::limit::RequestBodyLimitLayer::new(4 * 1024 * 1024))
+        .layer(tower_http::limit::RequestBodyLimitLayer::new(
+            4 * 1024 * 1024,
+        ))
         .with_state(state)
 }
 
@@ -60,7 +62,10 @@ pub fn run(book: Book, listen: &str, token: Option<String>, ui: Option<PathBuf>)
     let rt = tokio::runtime::Runtime::new()?;
     rt.block_on(async move {
         let listener = tokio::net::TcpListener::bind(addr).await?;
-        println!("Gallonbook {} serving on http://{addr}", build_info::get().version);
+        println!(
+            "Gallonbook {} serving on http://{addr}",
+            build_info::get().version
+        );
         if !has_ui {
             println!("(API only: this build has no embedded UI; pass --ui dist)");
         }
@@ -123,11 +128,17 @@ async fn call(
     body: axum::body::Bytes,
 ) -> Response {
     if !authorized(&state, &headers, None) {
-        return json_response(StatusCode::UNAUTHORIZED, json!({"error": "missing or wrong token", "code": "unauthorized"}));
+        return json_response(
+            StatusCode::UNAUTHORIZED,
+            json!({"error": "missing or wrong token", "code": "unauthorized"}),
+        );
     }
     // Writing a PDF to the server's disk is a desktop-only operation.
     if method == "report.pdf_save" {
-        return json_response(StatusCode::FORBIDDEN, json!({"error": "not available over HTTP", "code": "forbidden"}));
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"error": "not available over HTTP", "code": "forbidden"}),
+        );
     }
     let params: Value = if body.is_empty() {
         Value::Null
@@ -135,7 +146,10 @@ async fn call(
         match serde_json::from_slice(&body) {
             Ok(v) => v,
             Err(e) => {
-                return json_response(StatusCode::BAD_REQUEST, json!({"error": format!("invalid JSON: {e}"), "code": "bad_request"}));
+                return json_response(
+                    StatusCode::BAD_REQUEST,
+                    json!({"error": format!("invalid JSON: {e}"), "code": "bad_request"}),
+                );
             }
         }
     };
@@ -148,7 +162,10 @@ async fn call(
     match result {
         Ok(Ok(v)) => json_response(StatusCode::OK, v),
         Ok(Err(e)) => json_response(error_status(&e), api::error_json(&e)),
-        Err(e) => json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({"error": e.to_string(), "code": "internal"})),
+        Err(e) => json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"error": e.to_string(), "code": "internal"}),
+        ),
     }
 }
 
@@ -158,16 +175,26 @@ struct PdfQuery {
     token: Option<String>,
 }
 
-async fn report_pdf(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<PdfQuery>) -> Response {
+async fn report_pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<PdfQuery>,
+) -> Response {
     if !authorized(&state, &headers, q.token.as_deref()) {
-        return json_response(StatusCode::UNAUTHORIZED, json!({"error": "missing or wrong token", "code": "unauthorized"}));
+        return json_response(
+            StatusCode::UNAUTHORIZED,
+            json!({"error": "missing or wrong token", "code": "unauthorized"}),
+        );
     }
     let book = state.book.clone();
     let result = tokio::task::spawn_blocking(move || -> Result<(String, Vec<u8>), Error> {
         let book = book.lock().unwrap_or_else(|p| p.into_inner());
         let period = match q.period {
             Some(p) => Period::parse(&p)?,
-            None => Period::containing(chrono::Local::now().date_naive(), book.winery()?.report_frequency),
+            None => Period::containing(
+                chrono::Local::now().date_naive(),
+                book.winery()?.report_frequency,
+            ),
         };
         let report = book.report(&period)?;
         Ok((api::pdf_filename(&report), pdf::render(&report)))
@@ -176,11 +203,17 @@ async fn report_pdf(State(state): State<AppState>, headers: HeaderMap, Query(q):
     match result {
         Ok(Ok((name, bytes))) => Response::builder()
             .header(header::CONTENT_TYPE, "application/pdf")
-            .header(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\""))
+            .header(
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            )
             .body(Body::from(bytes))
             .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         Ok(Err(e)) => json_response(error_status(&e), api::error_json(&e)),
-        Err(e) => json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({"error": e.to_string()})),
+        Err(e) => json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"error": e.to_string()}),
+        ),
     }
 }
 
@@ -195,7 +228,8 @@ fn file_response(path: &str, bytes: Vec<u8>) -> Response {
     if let Ok(v) = HeaderValue::from_str(mime.as_ref()) {
         resp.headers_mut().insert(header::CONTENT_TYPE, v);
     }
-    resp.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    resp.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     resp.headers_mut().insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
@@ -229,10 +263,11 @@ async fn static_file(State(state): State<AppState>, uri: Uri) -> Response {
         return file_response(path, bytes);
     }
     // Single-page app: unknown routes get index.html.
-    if !path.starts_with("api/") && !path.contains('.') {
-        if let Some(bytes) = read_ui(&state, "index.html") {
-            return file_response("index.html", bytes);
-        }
+    if !path.starts_with("api/")
+        && !path.contains('.')
+        && let Some(bytes) = read_ui(&state, "index.html")
+    {
+        return file_response("index.html", bytes);
     }
     if path == "index.html" {
         return (
@@ -258,7 +293,9 @@ mod tests {
     }
 
     async fn body_json(resp: Response) -> Value {
-        let bytes = axum::body::to_bytes(resp.into_body(), 10 << 20).await.unwrap();
+        let bytes = axum::body::to_bytes(resp.into_body(), 10 << 20)
+            .await
+            .unwrap();
         serde_json::from_slice(&bytes).unwrap()
     }
 
@@ -267,7 +304,11 @@ mod tests {
         let app = app(None);
         let resp = app
             .clone()
-            .oneshot(Request::post("/api/call/report.get").body(Body::from(r#"{"period":"2026"}"#)).unwrap())
+            .oneshot(
+                Request::post("/api/call/report.get")
+                    .body(Body::from(r#"{"period":"2026"}"#))
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
@@ -282,13 +323,21 @@ mod tests {
 
         let resp = app
             .clone()
-            .oneshot(Request::post("/api/call/report.pdf_save").body(Body::from(r#"{"period":"2026","path":"/tmp/x.pdf"}"#)).unwrap())
+            .oneshot(
+                Request::post("/api/call/report.pdf_save")
+                    .body(Body::from(r#"{"period":"2026","path":"/tmp/x.pdf"}"#))
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
         let resp = app
-            .oneshot(Request::get("/api/report.pdf?period=2026").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::get("/api/report.pdf?period=2026")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
@@ -300,7 +349,11 @@ mod tests {
         let app = app(Some("s3cret-token-123"));
         let resp = app
             .clone()
-            .oneshot(Request::post("/api/call/app.info").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::post("/api/call/app.info")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
@@ -323,9 +376,16 @@ mod tests {
         let mut book = Book::open_in_memory().unwrap();
         gallonbook_core::demo::seed_for(&mut book, 2026).unwrap();
         let app = router(book, None, Some(dir.path().to_path_buf()));
-        let resp = app.clone().oneshot(Request::get("/lots/abc").body(Body::empty()).unwrap()).await.unwrap();
+        let resp = app
+            .clone()
+            .oneshot(Request::get("/lots/abc").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
-        let resp = app.oneshot(Request::get("/../Cargo.toml").body(Body::empty()).unwrap()).await.unwrap();
+        let resp = app
+            .oneshot(Request::get("/../Cargo.toml").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
         assert_ne!(resp.status(), StatusCode::OK);
     }
 }
