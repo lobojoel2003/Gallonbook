@@ -575,14 +575,14 @@ fn section_table(p: &mut Page, r: &Report, idx: usize, y: &mut f32) {
             Align::Left,
             gray,
         );
-        for c in 0..6 {
+        for (c, value) in line.values.iter().enumerate() {
             let cx = x0 + COL_LINE + COL_DESC + c as f32 * COL_NUM;
             p.text(
                 cx + COL_NUM - 4.0,
                 baseline,
                 7.6,
                 if bold { Font::Bold } else { Font::Regular },
-                &units(r, line.values[c]),
+                &units(r, *value),
                 Align::Right,
                 0.0,
             );
