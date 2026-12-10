@@ -3,6 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 const DEMO = "http://127.0.0.1:7979";
 const EMPTY = "http://127.0.0.1:7980";
 
+// The demo winery is generated relative to today (see demo_year in
+// crates/gallonbook-core/src/demo.rs): its current harvest is this year once
+// December 5 has passed, otherwise last year.
+const now = new Date();
+const YEAR = now.getMonth() === 11 && now.getDate() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
+const PREV = String((YEAR - 1) % 100).padStart(2, "0");
+const CAB = `${PREV}CAB-B`;
+
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -61,7 +69,7 @@ test("racking with lees shows the loss before saving", async ({ page }) => {
 });
 
 test("every report number opens the entries behind it", async ({ page }) => {
-  await page.goto(`${DEMO}/#/report/2026`);
+  await page.goto(`${DEMO}/#/report/${YEAR}`);
   await expect(page.getByText("Balanced: line 12 equals line 32")).toBeVisible();
   await expect(page.locator('[data-cell="A12-a"]')).toHaveText("11,300");
   await page.locator('[data-cell="A14-a"]').click();
@@ -75,17 +83,17 @@ test("every report number opens the entries behind it", async ({ page }) => {
 });
 
 test("the PDF worksheet downloads", async ({ page }) => {
-  await page.goto(`${DEMO}/#/report/2026`);
+  await page.goto(`${DEMO}/#/report/${YEAR}`);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "PDF worksheet" }).click();
   const d = await download;
-  expect(d.suggestedFilename()).toBe("5120-17-juniper-ridge-cellars-demo-2026.pdf");
+  expect(d.suggestedFilename()).toBe(`5120-17-juniper-ridge-cellars-demo-${YEAR}.pdf`);
 });
 
 test("lot history traces a bottling to vineyard blocks and checks the label", async ({ page }) => {
   await page.goto(`${DEMO}/#/lots`);
-  await page.locator('[data-lot="25CAB-B"]').click();
-  await expect(page.getByRole("heading", { name: "Lot 25CAB-B" })).toBeVisible();
+  await page.locator(`[data-lot="${CAB}"]`).click();
+  await expect(page.getByRole("heading", { name: `Lot ${CAB}` })).toBeVisible();
   await expect(page.getByText("HR-3 · Merlot").first()).toBeVisible();
   await expect(page.locator(".rule.pass")).toHaveCount(3);
   await expect(page.locator(".rule.pass").first()).toContainText("Cabernet Sauvignon");
@@ -95,8 +103,8 @@ test("vineyard block trace lists every lot containing the block", async ({ page 
   await page.goto(`${DEMO}/#/setup/blocks`);
   await page.getByRole("row", { name: /HR-3/ }).getByRole("button", { name: "Trace" }).click();
   const drawer = page.getByRole("dialog");
-  await expect(drawer).toContainText("25CAB-B");
-  await expect(drawer).toContainText("25ME");
+  await expect(drawer).toContainText(CAB);
+  await expect(drawer).toContainText(`${PREV}ME`);
 });
 
 test("a new winery starts from the welcome screen", async ({ page }) => {
