@@ -148,7 +148,7 @@
           {/if}
           {#if v.status === "negative" || v.status === "mixed" || v.status === "over"}
             <span class="pill err">{statusText(v)}</span>
-          {:else if v.last_gauge && g.kind !== "barrel"}
+          {:else if v.last_gauge && v.last_gauge.days_ago <= 90 && g.kind !== "barrel"}
             <div class="tiny faint">gauged {v.last_gauge.days_ago}d ago{v.last_gauge.variance ? ` · ${gal(v.last_gauge.variance, { sign: true })}` : ""}</div>
           {/if}
         </div>

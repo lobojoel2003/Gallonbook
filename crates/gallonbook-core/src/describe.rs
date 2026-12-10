@@ -1,7 +1,13 @@
 //! One-line, human-readable summaries of cellar entries.
 
 use crate::model::{Entry, Holding, Op, ReceiptReason, Section};
+use crate::units::Gallons;
 use std::collections::HashMap;
+
+/// Gallons for prose: at most one decimal.
+fn g(v: Gallons) -> String {
+    v.short()
+}
 
 fn code<'a>(map: &'a HashMap<String, String>, id: &'a str) -> &'a str {
     map.get(id).map(String::as_str).unwrap_or("?")
@@ -31,8 +37,9 @@ pub fn describe(
         } => {
             let tons: f64 = blocks.iter().map(|b| b.tons).sum();
             format!(
-                "Crushed {tons:.2} t into {} as lot {lot_code} — {gallons} gal juice",
-                code(vessels, vessel_id)
+                "Crushed {tons:.2} t into {} as lot {lot_code} — {} gal juice",
+                code(vessels, vessel_id),
+                g(*gallons)
             )
         }
         Op::Press(t) | Op::Rack(t) => {
@@ -40,13 +47,13 @@ pub fn describe(
             let dests: Vec<String> = t
                 .to
                 .iter()
-                .map(|d| format!("{} {} gal", code(vessels, &d.vessel_id), d.gallons))
+                .map(|d| format!("{} {} gal", code(vessels, &d.vessel_id), g(d.gallons)))
                 .collect();
             format!(
                 "{verb} lot {} from {} ({} gal out) → {}",
                 code(lots, &t.lot_id),
                 code(vessels, &t.from_vessel_id),
-                t.gallons_out,
+                g(t.gallons_out),
                 dests.join(", ")
             )
         }
@@ -58,9 +65,11 @@ pub fn describe(
             class,
             abv,
         } => format!(
-            "Fermentation complete in {}: lot {} {juice_gallons} gal juice → {wine_gallons} gal wine, column ({}){}",
+            "Fermentation complete in {}: lot {} {} gal juice → {} gal wine, column ({}){}",
             code(vessels, vessel_id),
             code(lots, lot_id),
+            g(*juice_gallons),
+            g(*wine_gallons),
             class.letter(),
             abv.map(|a| format!(" at {a}%")).unwrap_or_default()
         ),
@@ -74,19 +83,21 @@ pub fn describe(
         } => {
             let parts: Vec<String> = sources
                 .iter()
-                .map(|s| format!("{} {} gal", code(vessels, &s.vessel_id), s.gallons))
+                .map(|s| format!("{} {} gal", code(vessels, &s.vessel_id), g(s.gallons)))
                 .collect();
             if *new_lot {
                 format!(
-                    "Blended {} into {} as lot {result_lot_code} — {result_gallons} gal",
+                    "Blended {} into {} as lot {result_lot_code} — {} gal",
                     parts.join(" + "),
-                    code(vessels, to_vessel_id)
+                    code(vessels, to_vessel_id),
+                    g(*result_gallons)
                 )
             } else {
                 format!(
-                    "Topped {} (lot {result_lot_code}) with {} — {result_gallons} gal added",
+                    "Topped {} (lot {result_lot_code}) with {} — {} gal added",
                     code(vessels, to_vessel_id),
-                    parts.join(" + ")
+                    parts.join(" + "),
+                    g(*result_gallons)
                 )
             }
         }
@@ -100,11 +111,13 @@ pub fn describe(
             class_after,
             ..
         } => format!(
-            "{} in {} (lot {}): {gallons_before} gal ({}) → {gallons_after} gal ({})",
+            "{} in {} (lot {}): {} gal ({}) → {} gal ({})",
             treatment.label(),
             code(vessels, vessel_id),
             code(lots, lot_id),
+            g(*gallons_before),
             class_before.letter(),
+            g(*gallons_after),
             class_after.letter()
         ),
         Op::Bottle {
@@ -116,8 +129,11 @@ pub fn describe(
             bottled_gallons,
             ..
         } => format!(
-            "Bottled {bottles} × {bottle_ml} mL ({bottled_gallons} gal) as {bottled_lot_code} from {} ({bulk_gallons} gal drawn)",
-            code(vessels, vessel_id)
+            "Bottled {} × {bottle_ml} mL ({} gal) as {bottled_lot_code} from {} ({} gal drawn)",
+            Gallons(*bottles * 1000).short(),
+            g(*bottled_gallons),
+            code(vessels, vessel_id),
+            g(*bulk_gallons)
         ),
         Op::Removal {
             holding: h,
@@ -126,9 +142,10 @@ pub fn describe(
             bottles,
             ..
         } => format!(
-            "{}: {}{gallons} gal from {}",
+            "{}: {}{} gal from {}",
             reason.label(),
-            bottles.map(|b| format!("{b} bottles, ")).unwrap_or_default(),
+            bottles.map(|b| format!("{} bottles, ", Gallons(b * 1000).short())).unwrap_or_default(),
+            g(*gallons),
             holding(h, vessels, lots)
         ),
         Op::Receipt {
@@ -152,7 +169,7 @@ pub fn describe(
                 Holding::Bulk { vessel_id, .. } => format!("into {}", code(vessels, vessel_id)),
                 Holding::Bottled { .. } => "as bottled stock".to_string(),
             };
-            format!("{what}{from}: {gallons} gal lot {lot_code} {into}")
+            format!("{what}{from}: {} gal lot {lot_code} {into}", g(*gallons))
         }
         Op::Dump {
             lot_id,
@@ -161,7 +178,8 @@ pub fn describe(
             to_vessel_id,
             ..
         } => format!(
-            "Dumped {bottles} bottles ({gallons} gal) of {} to bulk in {}",
+            "Dumped {bottles} bottles ({} gal) of {} to bulk in {}",
+            g(*gallons),
             code(lots, lot_id),
             code(vessels, to_vessel_id)
         ),
@@ -174,10 +192,13 @@ pub fn describe(
         } => {
             let diff = *measured_gallons - *book_gallons;
             format!(
-                "{} {}: book {book_gallons} gal, measured {measured_gallons} gal ({}{diff})",
+                "{} {}: book {} gal, measured {} gal ({}{})",
                 if *inventory { "Physical inventory of" } else { "Gauged" },
                 code(vessels, vessel_id),
-                if diff.is_positive() { "+" } else { "" }
+                g(*book_gallons),
+                g(*measured_gallons),
+                if diff.is_positive() { "+" } else { "" },
+                g(diff)
             )
         }
         Op::BottledCount {
@@ -187,8 +208,10 @@ pub fn describe(
             counted_gallons,
             ..
         } => format!(
-            "Counted {counted_bottles} bottles of {} ({counted_gallons} gal; book {book_gallons} gal)",
-            code(lots, lot_id)
+            "Counted {counted_bottles} bottles of {} ({} gal; book {} gal)",
+            code(lots, lot_id),
+            g(*counted_gallons),
+            g(*book_gallons)
         ),
         Op::WriteIn {
             section,
@@ -198,12 +221,13 @@ pub fn describe(
             gallons,
             ..
         } => format!(
-            "Write-in, Section {}: {label} — {}{gallons} gal, {}",
+            "Write-in, Section {}: {label} — {}{} gal, {}",
             match section {
                 Section::A => "A",
                 Section::B => "B",
             },
             if *increase { "+" } else { "−" },
+            g(*gallons),
             holding(h, vessels, lots)
         ),
     }

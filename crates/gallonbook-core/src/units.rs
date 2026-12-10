@@ -91,6 +91,15 @@ impl Gallons {
         }
     }
 
+    /// Human-friendly: one decimal at most, with thousands separators:
+    /// `1,640.5`, `12`, `0.2`.
+    pub fn short(self) -> String {
+        let tenths = (self.0 as f64 / 100.0).round() as i64;
+        let p = Precision::Tenths;
+        let s = p.format_units(tenths);
+        s.strip_suffix(".0").map(str::to_string).unwrap_or(s)
+    }
+
     /// Fraction of `total`, or 0 when total is zero.
     pub fn ratio(self, total: Gallons) -> f64 {
         if total.0 == 0 {
@@ -263,6 +272,9 @@ mod tests {
         assert_eq!(Precision::Whole.format_units(1_234_567), "1,234,567");
         assert_eq!(Precision::Tenths.format_units(12_345), "1,234.5");
         assert_eq!(Precision::Whole.format_units(-950), "-950");
+        assert_eq!(Gallons(1_640_508).short(), "1,640.5");
+        assert_eq!(Gallons(12_000).short(), "12");
+        assert_eq!(Gallons(-4_000).short(), "-4");
     }
 
     #[test]

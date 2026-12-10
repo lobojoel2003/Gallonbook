@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gallonbook",
+  "mainBinaryName": "gallonbook-desktop",
+  "identifier": "io.github.lobojoel2003.gallonbook",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "title": "Gallonbook",
+        "width": 1320,
+        "height": 900,
+        "minWidth": 760,
+        "minHeight": 560,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Business",
+    "shortDescription": "Cellar log and TTB Form 5120.17 for small wineries",
+    "longDescription": "Gallonbook is a cellar log for small wineries. Log crush, press, rack, blend and bottle as they happen; Gallonbook keeps a double-entry gallon ledger by tax class and fills every line of TTB Form 5120.17, the Report of Wine Premises Operations.",
+    "copyright": "Copyright 2026 Joel Stain Lobo. Licensed under the GNU GPL v3 or later.",
+    "publisher": "Joel Stain Lobo",
+    "homepage": "https://github.com/lobojoel2003/Gallonbook",
+    "license": "GPL-3.0-or-later",
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": { "section": "office" },
+      "rpm": { "release": "1" }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    }
+  }
+}

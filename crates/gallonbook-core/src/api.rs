@@ -313,6 +313,16 @@ fn lot_views(book: &Book, names: &Names) -> Result<Vec<LotView>> {
             })
             .collect::<Vec<_>>()
             .join(", ");
+        let varieties = if varieties.is_empty() {
+            comp.iter()
+                .find_map(|s| match &s.leaf {
+                    Leaf::External { name } => Some(format!("From {name}")),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        } else {
+            varieties
+        };
         out.push(LotView {
             bottles: lot.bottle_ml.map(|ml| bottled.to_bottles(ml)),
             active: !mine.is_empty(),

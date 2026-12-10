@@ -1,7 +1,7 @@
 <script lang="ts">
   // One form for every cellar operation, with a live preview of what the
   // entry will post: losses and gains show up before you save.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { call } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { CLASS_LABEL, CLASS_LETTER, bottlesToGallons, gal, pct, today } from "../lib/format";
@@ -13,6 +13,8 @@
   import VesselPicker from "./VesselPicker.svelte";
 
   let { kind, preset = {} }: { kind: string; preset?: Record<string, unknown> } = $props();
+  // The sheet is re-created for each entry, so the preset is read once.
+  const initial = untrack(() => preset);
 
   const info = $derived(KIND_BY_ID[kind]);
   let vessels = $state<VesselView[]>([]);
@@ -30,7 +32,7 @@
     date: today(),
     author: (typeof localStorage !== "undefined" && localStorage.getItem(AUTHOR_KEY)) || "",
     note: "",
-    vessel_id: (preset.vessel_id as string) ?? "",
+    vessel_id: (initial.vessel_id as string) ?? "",
     // transfers
     empty: true,
     gallons_out: null as N,
@@ -65,7 +67,7 @@
     draw_all: true,
     bulk_gallons: null as N,
     // lots
-    lot_id: (preset.lot_id as string) ?? "",
+    lot_id: (initial.lot_id as string) ?? "",
     counted: null as N,
     // removal / receipt / write-in
     source: "bottled" as "bulk" | "bottled",
@@ -93,8 +95,7 @@
       blocks = b.filter((x) => x.active);
       lots = l;
       winery = w.winery;
-      if (kind === "removal" && preset.vessel_id) f.source = "bulk";
-      if (kind === "rack" || kind === "press") f.vessel_id = (preset.vessel_id as string) ?? "";
+      if (kind === "removal" && initial.vessel_id) f.source = "bulk";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
