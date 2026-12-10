@@ -1,0 +1,35 @@
+{
+  "name": "gallonbook",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cellar log that writes the federal wine report (TTB Form 5120.17) for small wineries",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off",
+    "screenshots": "node scripts/screenshots.mjs",
+    "tauri": "tauri",
+    "version:check": "node scripts/version.mjs check",
+    "version:set": "node scripts/version.mjs set"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3"
+  }
+}

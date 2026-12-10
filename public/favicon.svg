@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gallonbook">
+  <defs>
+    <linearGradient id="gb-bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#7d2643"/>
+      <stop offset="1" stop-color="#3f1020"/>
+    </linearGradient>
+    <linearGradient id="gb-wine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8405f"/>
+      <stop offset="1" stop-color="#8a2340"/>
+    </linearGradient>
+    <clipPath id="gb-tank">
+      <path d="M160 168 C160 120 352 120 352 168 L352 384 C352 402 338 416 320 416 L192 416 C174 416 160 402 160 384 Z"/>
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#gb-bg)"/>
+  <!-- legs -->
+  <rect x="186" y="404" width="26" height="50" rx="9" fill="#efe4d3"/>
+  <rect x="300" y="404" width="26" height="50" rx="9" fill="#efe4d3"/>
+  <!-- tank -->
+  <path d="M160 168 C160 120 352 120 352 168 L352 384 C352 402 338 416 320 416 L192 416 C174 416 160 402 160 384 Z" fill="#f7efe3"/>
+  <g clip-path="url(#gb-tank)">
+    <rect x="150" y="262" width="212" height="170" fill="url(#gb-wine)"/>
+    <rect x="150" y="256" width="212" height="12" fill="#e9b85c"/>
+  </g>
+  <!-- manway -->
+  <rect x="236" y="104" width="40" height="26" rx="8" fill="#efe4d3"/>
+  <!-- gauge ticks: a ledger of gallons -->
+  <g stroke-linecap="round" stroke-width="11">
+    <line x1="194" y1="190" x2="232" y2="190" stroke="#7d2643"/>
+    <line x1="194" y1="224" x2="218" y2="224" stroke="#7d2643"/>
+    <line x1="194" y1="306" x2="218" y2="306" stroke="#f7efe3"/>
+    <line x1="194" y1="340" x2="232" y2="340" stroke="#f7efe3"/>
+    <line x1="194" y1="374" x2="218" y2="374" stroke="#f7efe3"/>
+  </g>
+</svg>

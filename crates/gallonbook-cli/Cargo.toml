@@ -1,0 +1,42 @@
+[package]
+name = "gallonbook-cli"
+description = "Command-line tools for Gallonbook: reports, PDF export, demo data, LAN server and sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license = "GPL-3.0-or-later"
+readme = "../../README.md"
+
+[[bin]]
+name = "gallonbook"
+path = "src/main.rs"
+
+[features]
+default = []
+# Embed the built web UI (`dist/`) so `gallonbook serve` is a single binary.
+embed-ui = ["dep:rust-embed"]
+
+[dependencies]
+gallonbook-core.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+clap.workspace = true
+mime_guess.workspace = true
+rust-embed = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+tower.workspace = true

@@ -1,0 +1,27 @@
+# Rust
+/target/
+
+# Node / UI build
+node_modules/
+/dist/
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Tauri generated
+/src-tauri/gen/schemas/
+
+# Local books and databases
+*.gallonbook
+*.gallonbook-shm
+*.gallonbook-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

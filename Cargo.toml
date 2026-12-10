@@ -1,0 +1,63 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/gallonbook-core",
+    "crates/gallonbook-cli",
+    "crates/gallonbook-sync-proto",
+    "crates/gallonbook-sync-server",
+    "src-tauri",
+]
+# `cargo build` / `cargo test` at the root skip the desktop shell, which needs
+# WebKitGTK on Linux and a built UI in `dist/`. Build it with `npm run tauri build`.
+default-members = [
+    "crates/gallonbook-core",
+    "crates/gallonbook-cli",
+    "crates/gallonbook-sync-proto",
+    "crates/gallonbook-sync-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Joel Stain Lobo"]
+repository = "https://github.com/lobojoel2003/Gallonbook"
+homepage = "https://github.com/lobojoel2003/Gallonbook"
+keywords = ["winery", "ttb", "wine", "compliance", "ledger"]
+categories = ["accounting"]
+
+[workspace.dependencies]
+gallonbook-core = { path = "crates/gallonbook-core", version = "0.1.0" }
+gallonbook-sync-proto = { path = "crates/gallonbook-sync-proto", version = "0.1.0" }
+
+anyhow = "1"
+axum = "0.8"
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+http-body-util = "0.1"
+mime_guess = "2"
+pdf-writer = "0.15"
+rusqlite = { version = "0.43", features = ["bundled"] }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+hex = "0.4"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ureq = { version = "3", features = ["json"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = 3
+
+[profile.dev.package."*"]
+opt-level = 1

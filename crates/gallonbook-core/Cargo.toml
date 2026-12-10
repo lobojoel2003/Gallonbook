@@ -1,0 +1,34 @@
+[package]
+name = "gallonbook-core"
+description = "Cellar log, double-entry gallon ledger and TTB Form 5120.17 engine for small wineries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license = "GPL-3.0-or-later"
+readme = "../../README.md"
+build = "build.rs"
+
+[features]
+default = ["sync"]
+# HTTP client for the optional self-hosted sync server.
+sync = ["dep:ureq"]
+
+[dependencies]
+gallonbook-sync-proto.workspace = true
+base64.workspace = true
+chrono.workspace = true
+pdf-writer.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = { workspace = true, optional = true }
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

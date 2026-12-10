@@ -1,0 +1,42 @@
+[package]
+name = "gallonbook-sync-server"
+description = "Self-hosted sync server for Gallonbook cellar books"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license = "AGPL-3.0-or-later"
+readme = "README.md"
+build = "build.rs"
+
+[[bin]]
+name = "gallonbook-sync"
+path = "src/main.rs"
+
+[dependencies]
+gallonbook-sync-proto.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap.workspace = true
+hex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+# End-to-end test: real Gallonbook clients syncing through this server.
+gallonbook-core.workspace = true
+http-body-util.workspace = true
+tower.workspace = true
+tempfile = "3"
