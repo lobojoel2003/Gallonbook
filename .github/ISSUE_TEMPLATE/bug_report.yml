@@ -1,0 +1,43 @@
+name: Bug report
+description: Something is wrong in the app, the ledger or the report.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not include private business data you would not want public.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From Setup → About, or `gallonbook version`.
+      placeholder: 0.1.0 (build 27, 5f3c2a91d04e, 2026-12-10)
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Desktop app (Windows)
+        - Desktop app (macOS)
+        - Desktop app (Linux)
+        - Browser via gallonbook serve
+        - gallonbook CLI
+        - gallonbook-sync server
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a wrong report number, include the section, line, column and the entries involved.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Load the demo winery
+        2. Log a rack from T4 to T6 ...

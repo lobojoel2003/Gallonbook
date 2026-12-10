@@ -1,0 +1,282 @@
+name: Release
+
+# Push a tag like v0.2.0 (after `node scripts/version.mjs set 0.2.0` and a
+# CHANGELOG entry) and this builds installers for every desktop platform, the
+# CLI and sync server binaries, the sync server container image, and publishes
+# a GitHub release with notes from CHANGELOG.md.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  GALLONBOOK_BUILD_NUMBER: ${{ github.run_number }}
+  GALLONBOOK_CHANNEL: release
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      release_id: ${{ steps.release.outputs.id }}
+      sha: ${{ steps.meta.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Versions match the tag
+        run: node scripts/version.mjs check "$TAG"
+      - name: Release metadata
+        id: meta
+        run: |
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Release notes from CHANGELOG.md
+        run: |
+          {
+            node scripts/changelog.mjs "${TAG#v}"
+            echo
+            echo "---"
+            echo
+            echo "**Downloads.** Desktop installers: \`.msi\`/\`.exe\` (Windows), \`.dmg\` (macOS, Apple silicon and Intel), \`.deb\`/\`.rpm\`/\`.AppImage\` (Linux)."
+            echo "Command-line tools (\`gallonbook\`, \`gallonbook-sync\`) are in the \`gallonbook-${TAG#v}-<platform>\` archives; verify them with \`SHA256SUMS.txt\`."
+            echo "The sync server image is \`ghcr.io/lobojoel2003/gallonbook-sync:${TAG#v}\`."
+            echo
+            echo "Build ${GALLONBOOK_BUILD_NUMBER} · commit $(git rev-parse --short=12 HEAD)"
+          } > release-notes.md
+          cat release-notes.md
+      - name: Create draft release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          prerelease=false
+          case "$TAG" in *-*) prerelease=true ;; esac
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -n1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$existing" -F draft=true -f body="$(cat release-notes.md)" > /dev/null
+            echo "id=$existing" >> "$GITHUB_OUTPUT"
+          else
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="Gallonbook ${TAG#v}" \
+              -f body="$(cat release-notes.md)" -F draft=true -F prerelease=$prerelease --jq .id)
+            echo "id=$id" >> "$GITHUB_OUTPUT"
+          fi
+
+  desktop:
+    name: Desktop · ${{ matrix.name }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - name: Linux
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ""
+          - name: Windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ""
+    runs-on: ${{ matrix.os }}
+    env:
+      GALLONBOOK_GIT_SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - name: System libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          args: ${{ matrix.args }}
+
+  binaries:
+    name: CLI + sync server · ${{ matrix.target }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    env:
+      GALLONBOOK_GIT_SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bin-${{ matrix.target }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # `gallonbook serve` embeds the web UI.
+      - run: npm ci && npm run build
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }} -p gallonbook-cli -p gallonbook-sync-server --features gallonbook-cli/embed-ui
+      - name: Package
+        shell: bash
+        run: |
+          version="${{ needs.prepare.outputs.version }}"
+          name="gallonbook-${version}-${{ matrix.target }}"
+          mkdir -p "dist-bin/$name"
+          ext=""
+          [ "${{ runner.os }}" = "Windows" ] && ext=".exe"
+          cp "target/${{ matrix.target }}/release/gallonbook$ext" "target/${{ matrix.target }}/release/gallonbook-sync$ext" "dist-bin/$name/"
+          cp README.md CHANGELOG.md "dist-bin/$name/"
+          cp LICENSE "dist-bin/$name/LICENSE-GPL-3.0"
+          cp crates/gallonbook-sync-server/LICENSE "dist-bin/$name/LICENSE-AGPL-3.0"
+          cd dist-bin
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a "$name.zip" "$name" > /dev/null
+            echo "ASSET=dist-bin/$name.zip" >> "$GITHUB_ENV"
+          else
+            tar czf "$name.tar.gz" "$name"
+            echo "ASSET=dist-bin/$name.tar.gz" >> "$GITHUB_ENV"
+          fi
+      - name: Smoke test
+        if: matrix.target != 'x86_64-apple-darwin'
+        shell: bash
+        run: |
+          ext=""
+          [ "${{ runner.os }}" = "Windows" ] && ext=".exe"
+          bin="target/${{ matrix.target }}/release/gallonbook$ext"
+          "$bin" version
+          "$bin" --book smoke.gallonbook demo
+          "$bin" --book smoke.gallonbook report --pdf smoke.pdf
+          "target/${{ matrix.target }}/release/gallonbook-sync$ext" --version
+      - name: Upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/${{ needs.prepare.outputs.release_id }}/assets?name=$(basename "$ASSET")" \
+            -H "Content-Type: application/octet-stream" --input "$ASSET" --jq .browser_download_url
+
+  docker:
+    name: Sync server image
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/lobojoel2003/gallonbook-sync
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=raw,value=latest,enable=${{ !contains(env.TAG, '-') }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: crates/gallonbook-sync-server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            GALLONBOOK_BUILD_NUMBER=${{ github.run_number }}
+            GALLONBOOK_GIT_SHA=${{ needs.prepare.outputs.sha }}
+            GALLONBOOK_CHANNEL=release
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  publish:
+    name: Publish release
+    needs: [prepare, desktop, binaries, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: |
+          mkdir assets && cd assets
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
+            --jq '.[] | "\(.id) \(.name)"' > ../assets.txt
+          while read -r id name; do
+            if [ "$name" = "SHA256SUMS.txt" ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+              continue
+            fi
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$name"
+          done < ../assets.txt
+          sha256sum * > ../SHA256SUMS.txt
+          cat ../SHA256SUMS.txt
+          gh api -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=SHA256SUMS.txt" \
+            -H "Content-Type: text/plain" --input ../SHA256SUMS.txt --jq .name
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.prepare.outputs.release_id }}" \
+            -F draft=false -f make_latest=true --jq .html_url

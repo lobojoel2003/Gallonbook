@@ -6,7 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 license = "GPL-3.0-or-later"
 publish = false
 

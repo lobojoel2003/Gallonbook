@@ -16,7 +16,6 @@ const root = resolve(import.meta.dirname, "..");
 const out = join(root, "docs", "images");
 const port = 7990;
 const base = `http://127.0.0.1:${port}`;
-const bin = process.env.GALLONBOOK_BIN ?? join(root, "target", "debug", process.platform === "win32" ? "gallonbook.exe" : "gallonbook");
 mkdirSync(out, { recursive: true });
 
 const server = spawn(process.execPath, [join(root, "scripts", "e2e-server.mjs"), String(port), "--demo"], { stdio: "inherit" });
@@ -113,7 +112,6 @@ try {
     console.warn("pdftoppm not found; skipped docs/images/pdf.png");
   }
   rmSync(tmp, { recursive: true, force: true });
-  void bin;
   console.log(`Screenshots written to ${out}`);
 } finally {
   server.kill();

@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement to the cellar workflow or the report.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the cellar work or the reporting task, not only the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: input
+    id: size
+    attributes:
+      label: Your winery's size and filing frequency (optional)
+      placeholder: e.g. 8,000 gallons, annual filer
