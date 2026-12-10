@@ -37,7 +37,7 @@ jobs:
       release_id: ${{ steps.release.outputs.id }}
       sha: ${{ steps.meta.outputs.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Manual runs start from the selected branch so the tag can be created there.
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || env.TAG }}
@@ -124,7 +124,7 @@ jobs:
     env:
       GALLONBOOK_GIT_SHA: ${{ needs.prepare.outputs.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
@@ -171,7 +171,7 @@ jobs:
     env:
       GALLONBOOK_GIT_SHA: ${{ needs.prepare.outputs.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
@@ -232,7 +232,7 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: docker/setup-qemu-action@v3
