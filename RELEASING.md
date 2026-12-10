@@ -42,4 +42,7 @@ The [release workflow](.github/workflows/release.yml) then:
 
 Tags with a suffix (`v0.2.0-rc.1`) become pre-releases and do not move `latest`.
 
-To rebuild a release (for example after a runner failure), run the workflow manually with the tag as input.
+You can also release without pushing a tag yourself: on GitHub, open **Actions → Release → Run workflow**, pick
+`main` and enter the tag (for example `v0.2.0`). The workflow checks the versions, creates the tag on that branch
+and continues as above. Running it with an existing tag rebuilds that release (for example after a runner
+failure).

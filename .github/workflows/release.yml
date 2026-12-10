@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to (re)build, e.g. v0.1.0
+        description: Version tag to release, e.g. v0.1.0. If it does not exist yet, it is created on the selected branch.
         required: true
 
 permissions:
@@ -39,12 +39,27 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          # Manual runs start from the selected branch so the tag can be created there.
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || env.TAG }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Versions match the tag
         run: node scripts/version.mjs check "$TAG"
+      - name: Create the tag (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "$TAG already exists; rebuilding it."
+            git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout --detach "$TAG"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Gallonbook ${TAG#v}"
+            git push origin "refs/tags/$TAG"
+            echo "Created $TAG at $(git rev-parse --short=12 HEAD)."
+          fi
       - name: Release metadata
         id: meta
         run: |
